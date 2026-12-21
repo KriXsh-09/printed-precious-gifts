@@ -6,26 +6,7 @@ import * as Icons from 'lucide-react';
 import { api } from '../lib/api';
 import type { Product } from '../App';
 
-interface Order {
-  id: string;
-  user_id: string;
-  payment_status: string;
-  razorpay_order_id: string;
-  user_email: string;
-  customer_name: string;
-  mobile_number: string;
-  address: string;
-  product_id: number;
-  product_title: string;
-  product_image: string | null;
-  selected_size: string;
-  custom_photo_url: string | null;
-  price: number;
-  quantity: number;
-  status: 'pending' | 'processing' | 'shipped' | 'delivered' | 'cancelled';
-  created_at: string;
-  updated_at: string;
-}
+import { Operations } from './Operations';
 
 interface AdminPanelProps {
   products: Product[];
@@ -47,7 +28,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   onUpdateProduct,
   onDeleteProduct,
 }) => {
-  const [activeTab, setActiveTab] = useState<'products' | 'orders'>('products');
+  const [activeTab, setActiveTab] = useState<'products' | 'orders'>('orders');
   const [isFormOpen, setIsFormOpen] = useState(false);
   const dialog = useDialog(isFormOpen, () => setIsFormOpen(false));
   const [editingProduct, setEditingProduct] = useState<Product | null>(null);
@@ -69,46 +50,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   const [isUploading, setIsUploading] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
 
-  // Orders State
-  const [orders, setOrders] = useState<Order[]>([]);
-  const [ordersLoading, setOrdersLoading] = useState(false);
-  const [ordersError, setOrdersError] = useState<string | null>(null);
-  const [togglingOrderId, setTogglingOrderId] = useState<string | null>(null);
-
-  const fetchOrders = async () => {
-    setOrdersLoading(true);
-    setOrdersError(null);
-
-    try {
-      setOrders(await (await api('orders')).json());
-    } catch (err) {
-      console.error('Error fetching orders:', err);
-      setOrdersError(err instanceof Error ? err.message : 'Failed to load orders.');
-    } finally {
-      setOrdersLoading(false);
-    }
-  };
-
-  const handleStatusChange = async (orderId: string, newStatus: Order['status']) => {
-    setTogglingOrderId(orderId);
-
-    try {
-      await api('orders/' + orderId + '/status', {
-        method: 'PUT', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ status: newStatus })
-      });
-
-      setOrders((prev) =>
-        prev.map((o) => (o.id === orderId ? { ...o, status: newStatus } : o))
-      );
-    } catch (err) {
-      console.error('Error updating order status:', err);
-      alert(`Failed to update status: ${err instanceof Error ? err.message : 'Please retry'}`);
-    } finally {
-      setTogglingOrderId(null);
-    }
-  };
-
+  const [refresh,setRefresh]=useState(0);
   const handleDownloadPhoto = async (url: string, productTitle: string) => {
     try {
       const response = await api('orders/' + url + '/photo');
@@ -128,14 +70,6 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
     }
   };
 
-  const formatDate = (dateStr: string) => {
-    const d = new Date(dateStr);
-    return d.toLocaleDateString('en-IN', {
-      day: 'numeric',
-      month: 'short',
-      year: 'numeric',
-    });
-  };
 
   const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -258,8 +192,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   const couplesCount = products.filter((p) => p.collection_id === 'couples').length;
   const singlesCount = products.filter((p) => p.collection_id === 'singles').length;
   const lampsCount = products.filter((p) => p.collection_id === 'lamps' || p.collection_id === 'readymade' || p.collection_id === 'vault').length;
-  const pendingOrders = orders.filter((o) => o.status === 'pending').length;
-  const deliveredOrders = orders.filter((o) => o.status === 'delivered').length;
+
 
   return (
     <div className="admin-panel-container">
@@ -283,7 +216,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
           </button>
         )}
         {activeTab === 'orders' && (
-          <button className="admin-add-btn" onClick={fetchOrders}>
+          <button className="admin-add-btn" onClick={()=>setRefresh(v=>v+1)}>
             <Icons.RefreshCw size={16} />
             <span>Refresh Orders</span>
           </button>
@@ -302,11 +235,11 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
         </button>
         <button
           className={`admin-tab-btn ${activeTab === 'orders' ? 'active' : ''}`}
-          onClick={() => { setActiveTab('orders'); void fetchOrders(); }}
+          onClick={() => setActiveTab('orders')}
         >
           <Icons.ShoppingCart size={16} />
           <span>Orders</span>
-          {orders.length > 0 && <span className="admin-tab-count">{orders.length}</span>}
+
         </button>
       </div>
 
@@ -435,167 +368,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
       )}
 
       {/* ORDERS TAB */}
-      {activeTab === 'orders' && (
-        <>
-          {/* Orders Stats */}
-          <div className="admin-stats-board">
-            <div className="stat-card">
-              <div className="stat-icon-wrapper blue">
-                <Icons.ShoppingCart size={20} />
-              </div>
-              <div className="stat-info">
-                <span className="stat-val">{orders.length}</span>
-                <span className="stat-label">Total Orders</span>
-              </div>
-            </div>
-            <div className="stat-card">
-              <div className="stat-icon-wrapper gold">
-                <Icons.Clock size={20} />
-              </div>
-              <div className="stat-info">
-                <span className="stat-val">{pendingOrders}</span>
-                <span className="stat-label">Pending</span>
-              </div>
-            </div>
-            <div className="stat-card">
-              <div className="stat-icon-wrapper" style={{ backgroundColor: 'rgba(16, 185, 129, 0.08)', color: '#10b981' }}>
-                <Icons.CheckCircle size={20} />
-              </div>
-              <div className="stat-info">
-                <span className="stat-val">{deliveredOrders}</span>
-                <span className="stat-label">Delivered</span>
-              </div>
-            </div>
-          </div>
-
-          {/* Orders Loading */}
-          {ordersLoading && (
-            <div className="admin-orders-loading">
-              <Icons.Loader size={24} className="spinner" />
-              <span>Loading orders...</span>
-            </div>
-          )}
-
-          {/* Orders Error */}
-          {ordersError && (
-            <div className="admin-orders-error">
-              <Icons.AlertCircle size={18} />
-              <span>{ordersError}</span>
-            </div>
-          )}
-
-          {/* Orders Table */}
-          {!ordersLoading && !ordersError && (
-            <div className="admin-table-wrapper">
-              <table className="admin-table admin-orders-table">
-                <thead>
-                  <tr>
-                    <th>Order Info</th>
-                    <th>Customer</th>
-                    <th>Product</th>
-                    <th>Price</th>
-                    <th>Status</th>
-                    <th>Actions</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {orders.length === 0 ? (
-                    <tr>
-                      <td colSpan={6} className="admin-table-empty">
-                        No orders received yet. Orders from customers will appear here.
-                      </td>
-                    </tr>
-                  ) : (
-                    orders.map((order) => (
-                      <tr key={order.id}>
-                        <td>
-                          <div className="admin-order-id-cell">
-                            <span className="admin-order-id">#{order.id.slice(0, 8).toUpperCase()}</span>
-                            <span className="admin-order-date">{formatDate(order.created_at)}</span>
-                          </div>
-                        </td>
-                        <td>
-                          <div className="admin-customer-cell">
-                            <span className="admin-customer-name">{order.customer_name}</span>
-                            <span className="admin-customer-email">{order.user_email}</span>
-                            <span className="admin-customer-phone">
-                              <Icons.Phone size={11} />
-                              {order.mobile_number}
-                            </span>
-                          </div>
-                        </td>
-                        <td>
-                          <div className="admin-order-product-cell">
-                            {order.product_image && (
-                              <ProductImage src={order.product_image} alt={order.product_title} className="admin-prod-thumb" />
-                            )}
-                            <div>
-                              <div className="admin-prod-title">{order.product_title} × {order.quantity}</div>
-                              <small>{order.razorpay_order_id}</small>
-                              <div className="admin-prod-desc">{order.selected_size==='Standard' ? 'Ready-made' : 'Size: '+order.selected_size}</div>
-                            </div>
-                          </div>
-                        </td>
-                        <td>
-                          <span className="admin-price-cell">₹{(Number(order.price)*order.quantity).toFixed(2)}</span>
-                        </td>
-                        <td>
-                          <div className="admin-status-select-wrapper">
-                            {order.payment_status==='review' ? <strong>Payment review · Hold fulfillment</strong> : togglingOrderId === order.id ? (
-                              <div className="admin-status-loading-spinner" style={{ padding: '6px 14px', display: 'inline-flex', alignItems: 'center' }}>
-                                <Icons.Loader size={14} className="spinner" />
-                              </div>
-                            ) : (
-                              <select
-                                className={`admin-status-select ${order.status}`}
-                                value={order.status}
-                                onChange={(e) => handleStatusChange(order.id, e.target.value as Order['status'])}
-                                disabled={togglingOrderId === order.id}
-                              >
-                                <option value="pending">Pending</option>
-                                <option value="processing">Processing</option>
-                                <option value="shipped">Shipped</option>
-                                <option value="delivered">Delivered</option>
-                                <option value="cancelled">Cancelled</option>
-                              </select>
-                            )}
-                          </div>
-                        </td>
-                        <td>
-                          <div className="admin-actions-cell">
-                            {order.custom_photo_url && (
-                              <button
-                                className="admin-action-btn download"
-                                onClick={() => handleDownloadPhoto(order.id, order.product_title)}
-                                aria-label="Download custom photo"
-                                title="Download custom photo"
-                              >
-                                <Icons.Download size={15} />
-                              </button>
-                            )}
-                            <button
-                              className="admin-action-btn view"
-                              onClick={() => {
-                                alert(
-                                  `Order Details:\n\nOrder ID: ${order.id}\nCustomer: ${order.customer_name}\nEmail: ${order.user_email}\nPhone: ${order.mobile_number}\nAddress: ${order.address}\n\nProduct: ${order.product_title}\n${order.selected_size==='Standard'?'Ready-made':'Size: '+order.selected_size}\nPrice: ₹${(Number(order.price)*order.quantity).toFixed(2)}\nStatus: ${order.status}\n\nOrdered: ${formatDate(order.created_at)}`
-                                );
-                              }}
-                              aria-label="View order details"
-                              title="View full details"
-                            >
-                              <Icons.Eye size={15} />
-                            </button>
-                          </div>
-                        </td>
-                      </tr>
-                    ))
-                  )}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </>
-      )}
+      {activeTab === 'orders' && <Operations key={refresh} download={handleDownloadPhoto}/>}
 
       {/* Add / Edit Form Modal */}
       {isFormOpen && (

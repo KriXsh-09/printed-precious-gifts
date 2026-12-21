@@ -32,6 +32,7 @@ test('API rejects untrusted writes and does not mutate on verification failure',
     assert.equal(res.status, expected, path);
   };
   await request('orders', {}, 404);
+  await request('orders/00000000-0000-0000-0000-000000000001/actions', {action:'refund'},403);
   await request('orders/order_1/check', {}, 404);
   await request('orders/initiate', [], 401, false);
   await request('orders/initiate', [], 403);

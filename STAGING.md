@@ -71,3 +71,36 @@ A capture that conflicts with stock enters payment review and blocks fulfillment
 Handle this manually until the Phase 5 refund workflow is ready. My Orders
 refreshes on focus and every 30 seconds while visible. Updates are in-app.
 Before launch test real test-mode webhooks, delivery coverage and tax policy.
+
+## Phase 5 staff workflow
+
+Apply supabase/phase5.sql after Phase 4 before deploying the API and UI.
+The staff dashboard opens on Orders. Active excludes completed deliveries,
+delivered replacements and cancellations. Choose All to find past work.
+Search by payment or order reference, buyer, phone, item or tracking number.
+
+For a rehearsal use the Phase 4 admin simulation with synthetic data.
+Approve the custom artwork, start printing and inspect. Vault goes directly
+to inspection. Pass inspection, enter courier and tracking at dispatch,
+then confirm delivery. Set deadlines manually. Pause and resume unfinished
+work when a buyer requests a change. Buyer history shows fulfillment and
+tracking while staff notes remain private.
+
+Cancellation before dispatch returns all tracked units and simulates a
+full credit. After dispatch issue a reasoned partial or full credit. For a
+delivered damaged item without refunds, replace one unit per order line
+instead. A replacement uses one tracked unit and has separate tracking.
+Stock changes can be blocked during active checkout holds. Refresh before
+retrying. No refund or cancellation action calls a payment provider.
+Only sim_ orders can be credited. Courier updates are manual.
+
+Daily totals use India time and payment references. Captures count on
+confirmation, credits on the action date. Existing paid or review orders
+use the creation date as an estimate for historical captures. Both simulation
+and test activity belong to staging. These figures exclude fees and taxes
+as separate categories and are not settlement reports.
+
+If a rollback is required, stop staff mutations and revert both deployments
+together. Preserve the database and activity history. The previous API cannot
+handle the new stages or record credits, so keep staff actions paused until
+the Phase 5 API is restored.

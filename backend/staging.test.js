@@ -7,7 +7,7 @@ create schema auth; create schema storage; create table auth.users(id uuid prima
 create function auth.uid() returns uuid language sql as $$ select null::uuid $$;
 create table storage.buckets(id text primary key,name text,public boolean);
 create table storage.objects(bucket_id text); alter table storage.objects enable row level security;`);
-for (const file of ['staging','phase1','phase2_samples','phase2_samples','phase3','phase4']) {
+for (const file of ['staging','phase1','phase2_samples','phase2_samples','phase3','phase4','phase5']) {
   await db.exec(fs.readFileSync(new URL('../supabase/' + file + '.sql', import.meta.url),'utf8'));
 }
 await db.exec('set role anon');
@@ -40,4 +40,38 @@ for(let i=0;i<2;i++) await db.exec("update orders set status='cancelled' where p
 assert.equal(await stock(),1);
 await db.exec('update products set is_available=false where id=1');
 await conflict(insert);
+
+const staff='00000000-0000-0000-0000-000000000001';
+const ref='sim_'+'a'.repeat(32);
+await db.exec(`reset role;insert into user_roles values('${staff}','admin');
+set role service_role;update products set stock=5,is_available=true where id=1`);
+for(let i=0;i<3;i++)await db.exec(insert.replace('order_1',ref));
+await db.exec(paid+"'"+ref+"'");
+const lines=(await db.query("select id from orders where razorpay_order_id='"+ref+"'")).rows;
+const act=(n,v,op,amt='null',note='damaged item')=>`select staff_action('${lines[n].id}','${staff}',${v},'${op}','${note}',${amt},'Carrier','ABC123',null)`;
+await db.exec(act(2,0,'cancel'));
+await conflict(act(2,0,'cancel'));
+assert.equal(await stock(),3);
+for(const n of [0,1]){
+  await db.exec(act(n,0,'pause'));
+  await conflict(act(n,1,'approve'));
+  await db.exec(act(n,1,'resume'));
+  await conflict(act(n,2,'ship'));
+  for(const [i,op] of ['approve','print','inspect','pack','ship','deliver'].entries())
+    await db.exec(act(n,i+2,op));
+}
+await conflict(act(0,8,'refund',120,''));
+await db.exec(act(0,8,'refund',120.25));
+await conflict(act(0,8,'refund',120.25));
+await conflict(act(0,9,'refund',580));
+await db.exec(act(1,8,'replace'));
+await conflict(act(1,9,'replace'));
+await db.exec(act(1,9,'ship replacement'));
+await db.exec(act(1,10,'deliver replacement'));
+assert.equal(await stock(),2);
+const report=(await db.query("select * from daily_finance((now() at time zone 'Asia/Kolkata')::date) where reference='"+ref+"'")).rows[0];
+assert.deepEqual([+report.gross,+report.refunds,+report.net],[2100,820.25,1279.75]);
+await db.exec('set role authenticated');
+for(const sql of [act(0,9,'refund',5),'select * from order_events','select * from daily_finance(current_date)'])
+  await assert.rejects(db.exec(sql),e=>e.code==='42501');
 await db.close();

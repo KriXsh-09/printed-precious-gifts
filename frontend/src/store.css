@@ -170,3 +170,35 @@ body>aside{position:relative!important;text-align:center;background:#382520!impo
  .cart-drawer .cart-tax-notice {display:none}
  .cart-drawer .cart-drawer-header {padding:12px 18px}
 }
+
+.ops {color:#39261f;overflow-wrap:anywhere;font-size:14px}
+.ops-tools,.ops-stats,.job summary {display:flex;gap:16px;align-items:center;flex-wrap:wrap}
+.ops-tools {margin:28px 0 16px}
+.ops-tools h2 {margin-right:auto;font-size:21px}
+.ops-stats {margin-bottom:14px;gap:10px}
+.ops-stats>div {padding:18px;flex:1;min-width:90px;border-radius:18px;background:#f4e7da;text-transform:capitalize}
+.ops-stats strong {display:block;margin-top:6px;font-size:clamp(16px,2vw,24px)}
+.ops-stats>div:last-child {background:#403127;color:white}
+.ops input,.ops textarea,.ops select,.ops button {font:inherit;color:inherit;background:white;border:1px solid #dacbbf;padding:12px;border-radius:12px;max-width:100%;min-width:0}
+.ops label {display:grid;gap:6px;font-weight:600}
+.ops summary,.ops button {cursor:pointer}
+.ops button {color:white;background:#533426}
+.ops button:disabled {opacity:.6}
+.ops p {margin:6px 0;line-height:1.5}
+.job {background:#fffdf9;border:1px solid #e9dcd0;border-radius:18px;margin:12px 0;padding:18px}
+.job summary>img,.job summary>.tile {width:58px;height:64px;object-fit:cover;border-radius:12px}
+.job summary>div:first-of-type {flex:1;min-width:140px}
+.job summary:after {content:'+';font-size:22px}
+.job[open] summary:after {content:'−'}
+.job b {display:inline-block;background:#eee8d7;color:#57402a;padding:7px 12px;border-radius:22px;text-transform:capitalize}
+.job-body {display:grid;grid-template-columns:1.3fr 1fr;gap:24px;border-top:1px solid #e9dcd0;margin-top:18px;padding-top:18px}
+.job-body h4 {margin:12px 0 6px}
+.job-body form {display:grid;gap:14px;align-content:start}
+@media(max-width:680px){
+  .job-body {grid-template-columns:minmax(0,1fr)}
+  .job-body form {grid-row:1}
+  .ops-tools>* {width:100%}
+  .ops-stats>div {padding:10px;min-width:0}
+  .job {padding:12px}
+  .job summary:after {margin-left:auto}
+}

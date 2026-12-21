@@ -214,9 +214,27 @@ app.post('/api/orders/:reference/check', authenticated, limitPerMinute(12), rout
   res.json({...await recover(data,req.user.id,reference,provider,settle,key_id),simulated});
 }));
 app.get('/api/orders', authenticated, admin, route(async (req, res) => {
-  const { data } = await db.from('orders').select('*').in('payment_status', ['paid','review'])
-    .order('created_at', { ascending: false }).throwOnError();
-  res.json(data.map(({ razorpay_signature, ...order }) => order));
+  const rows=[];
+  for (;;) {
+    const {data}=await db.from('orders').select('*,order_events(action,occurred_at,note,actor,amount)')
+      .in('payment_status',['paid','review']).order('created_at',{ascending:false}).order('id')
+      .range(rows.length,rows.length+249).throwOnError();
+    rows.push(...data);
+    if(data.length<250) break;
+  }
+  res.json(rows.map(({razorpay_signature,...order})=>order));
+}));
+app.get('/api/finance/:day',authenticated,admin,route(async(req,res)=>{
+  const day=req.params.day;
+  requireValid(/^\d{4}-\d{2}-\d{2}$/.test(day) && Number.isFinite(Date.parse(day)));
+  const rows=[];
+  for (;;) {
+    const {data}=await db.rpc('daily_finance',{day_ist:day}).order('reference')
+      .range(rows.length,rows.length+249).throwOnError();
+    rows.push(...data);
+    if(data.length<250) break;
+  }
+  res.json(rows);
 }));
 app.get('/api/orders/:id/photo', authenticated, admin, route(async (req, res) => {
   const { data } = await db.from('orders').select('custom_photo_url,user_id')
@@ -227,14 +245,17 @@ app.get('/api/orders/:id/photo', authenticated, admin, route(async (req, res) =>
   requireValid(file.data, 404);
   res.type('jpg').send(Buffer.from(await file.data.arrayBuffer()));
 }));
-app.put('/api/orders/:id/status', authenticated, admin, route(async (req, res) => {
-  const from = new Map([['processing',['pending']], ['shipped',['processing']],
-    ['delivered',['shipped']], ['cancelled',['pending','processing']]]);
-  const status = req.body.status;
-  requireValid(from.has(status));
-  const { data } = await db.from('orders').update({ status }).eq('id', req.params.id)
-    .eq('payment_status', 'paid').in('status', from.get(status)).select('id').throwOnError();
-  requireValid(data.length === 1, 409);
+app.post('/api/orders/:id/actions',authenticated,admin,limitPerMinute(60),route(async(req,res)=>{
+  const {version,action,reason,amount,carrier,tracking,date}=req.body || {};
+  requireValid(/^[0-9a-f-]{36}$/.test(req.params.id) && Number.isSafeInteger(version) &&
+    typeof action==='string' && typeof reason==='string' && reason.length<=500);
+  const shipping=['ship','ship replacement'].includes(action);
+  if(shipping) requireValid(typeof carrier==='string' && typeof tracking==='string');
+  if(action==='refund') paise(amount);
+  if(action==='schedule') requireValid(/^\d{4}-\d{2}-\d{2}$/.test(date));
+  await db.rpc('staff_action',{line:req.params.id,staff:req.user.id,expected:version,op:action,
+    reason:reason.trim(),value_inr:action==='refund'?amount:null,courier:shipping?carrier.trim():null,
+    waybill:shipping?tracking.trim():null,deadline:action==='schedule'?date:null}).throwOnError();
   res.sendStatus(204);
 }));
 
@@ -255,7 +276,7 @@ app.delete('/api/products/:id', authenticated, admin, route(async (req, res) => 
   res.sendStatus(204);
 }));
 app.use((error, req, res, next) => {
-  const status = error.code==='PT423' ? 423 : error.code === "PT409" ? 409 : [400,401,403,404,409,413,502,503].includes(error.status) ? error.status : 500;
+  const status = error.code==='PT400' ? 400 : error.code==='PT403' ? 403 : error.code==='PT423' ? 423 : error.code === "PT409" ? 409 : [400,401,403,404,409,413,502,503].includes(error.status) ? error.status : 500;
   console.error(req.method, req.route?.path, status);
   res.status(status).json({ error: 'Request could not be completed' });
 });

@@ -5,6 +5,8 @@ import { ProductImage } from './Store';
 import { PrivatePhoto } from './PrivatePhoto';
 
 type Line = {
+  paused:boolean;carrier:string;tracking:string;refunded:number;replacement:string;
+  replacement_carrier:string;replacement_tracking:string;
   id:string; razorpay_order_id:string; created_at:string; reserved_until:string;
   product_title:string; product_image:string; quantity:number; price:number;
   selected_size:string; custom_photo_url:string; payment_status:string; status:string;
@@ -21,6 +23,7 @@ function Receipt({rows,reload,now}:{now:number;rows:Line[];reload:()=>void}) {
   const first=rows[0];
   const ref=first.razorpay_order_id;
   const simulated=ref.startsWith('sim_');
+  const credits=rows.reduce((sum,r)=>sum+Math.round(Number(r.refunded||0)*100),0);
   const paid=first.payment_status==='paid';
   const pending=first.payment_status==='pending';
   const active=Date.parse(first.reserved_until)>now;
@@ -70,15 +73,19 @@ function Receipt({rows,reload,now}:{now:number;rows:Line[];reload:()=>void}) {
   }
   return <article className="receipt">
     <header><div><small>{new Date(first.created_at).toLocaleString('en-IN')} {simulated && ' · Simulation'}</small>
-      <h2>{paid?'Payment confirmed':pending?active?'Awaiting payment':'Reservation expired':first.payment_status==='review'?'Payment received · Contact support':'Payment failed'}</h2>
+      <h2>{credits===total(rows)?'Refunded':paid?'Payment confirmed':pending?active?'Awaiting payment':'Reservation expired':first.payment_status==='review'?'Payment received · Contact support':'Payment failed'}</h2>
       <code>{ref}</code></div><strong>{money.format(total(rows)/100)}</strong></header>
     {rows.map(row=><div className="receipt-line" key={row.id}>
       <ProductImage src={row.product_image||'/sample.png'} alt="" />
       <div><strong>{row.product_title}</strong>
         <p>{row.selected_size==='Standard'?'Ready-made':row.selected_size} · Qty {row.quantity} · {money.format(row.price*row.quantity)}</p>
-        {paid && <b>{row.status}</b>}</div>
+        <b>{row.paused?'On hold':row.status}</b>
+        {row.tracking && <p>{row.carrier} · {row.tracking}</p>}
+        {row.refunded>0 && <p>Refunded {money.format(row.refunded)}</p>}
+        {row.replacement && <p>Replacement · {row.replacement} {row.replacement_carrier} {row.replacement_tracking}</p>}</div>
       {row.custom_photo_url && <PrivatePhoto path={row.custom_photo_url}/>}
     </div>)}
+    {credits>0 && <p>Refunded {money.format(credits/100)} · Net {money.format((total(rows)-credits)/100)}</p>}
     <section><strong>Delivery</strong>
       <p>{first.customer_name} · {first.mobile_number}</p><p>{first.address}</p></section>
     {pending && <p>{active?'Reserved until '+new Date(first.reserved_until).toLocaleTimeString('en-IN'):'Check payment status before placing a new order.'}</p>}
@@ -110,7 +117,7 @@ export function MyOrders({userId,onPaid}:{userId:string;onPaid:(ref:string)=>voi
     const refresh=async()=>{
       const id=++request;
       const {data,error}=await supabase.from('orders')
-        .select('id,razorpay_order_id,created_at,reserved_until,product_title,product_image,quantity,price,selected_size,custom_photo_url,payment_status,status,customer_name,mobile_number,address')
+        .select('paused,carrier,tracking,refunded,replacement,replacement_carrier,replacement_tracking,id,razorpay_order_id,created_at,reserved_until,product_title,product_image,quantity,price,selected_size,custom_photo_url,payment_status,status,customer_name,mobile_number,address')
         .eq('user_id',userId).order('created_at',{ascending:false}).order('id');
       if(!active || id!==request)return;
       if(error){setNotice('Orders could not be refreshed. Please retry.');return}
@@ -118,7 +125,8 @@ export function MyOrders({userId,onPaid}:{userId:string;onPaid:(ref:string)=>voi
       setOrders(data);
       const updates=new Set<string>();
       for(const row of data){
-        const state=row.payment_status+' · '+row.status;
+        const state=[row.payment_status,row.paused?'on hold':row.status,row.replacement,
+          row.refunded>0?'Refunded '+money.format(row.refunded):null].filter(Boolean).join(' · ');
         const prior=previous.current.get(row.id);
         if(prior && prior!==state) updates.add(row.product_title+' · '+state);
         previous.current.set(row.id,state);
