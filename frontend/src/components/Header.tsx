@@ -60,8 +60,8 @@ export const Header: React.FC<HeaderProps> = ({
     <header className="header-container">
       {/* Left Logo Tab */}
       <div className="header-logo-tab">
-        <a href="/" className="logo-link" onClick={closeAllMenus}>
-          <img src="https://files.catbox.moe/n8hhzh.jpg" alt="Giftworld Logo" className="logo-img" />
+        <a href="#" className="logo-link" onClick={closeAllMenus}>
+          <Icons.Gift size={26} aria-hidden="true"/>
           <span>{logoText}</span>
         </a>
       </div>
@@ -148,7 +148,7 @@ export const Header: React.FC<HeaderProps> = ({
           <div className="mobile-menu-drawer" onClick={(e) => e.stopPropagation()}>
             <div className="mobile-menu-header">
               <div className="logo-link">
-                <img src="https://files.catbox.moe/n8hhzh.jpg" alt="Giftworld Logo" className="logo-img" />
+                <Icons.Gift size={26} aria-hidden="true"/>
                 <span>{logoText}</span>
               </div>
               <button className="icon-btn close-btn" onClick={closeAllMenus}>

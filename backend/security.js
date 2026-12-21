@@ -30,7 +30,7 @@ export function quote(item, product, user) {
     requireValid(typeof photo === 'string' && photo.startsWith(user.id + '/') &&
       /^[a-f0-9-]{36}\/[a-f0-9-]{36}\.jpg$/.test(photo));
   }
-  if (['couples', 'singles'].includes(product.collection_id)) requireValid(photo);
+  requireValid(standard ? photo === null : !!photo);
   const field = (key, max) => {
     const value = item[key];
     requireValid(typeof value === 'string' && value.trim() && value.length <= max);
@@ -54,4 +54,20 @@ export function checkCapture(rows, payment) {
     rows.every(row => row.user_id === rows[0].user_id && row.razorpay_order_id === payment.order_id &&
       (row.payment_status === 'pending' && row.status === 'pending' ||
        row.payment_status === 'paid' && row.razorpay_payment_id === payment.id)), 409);
+}
+
+export function productFields(body) {
+  const { title, description, image, images, collection_id, is_popular } = body;
+  requireValid(typeof title === 'string' && title.trim() && Array.isArray(images) &&
+    images.length && images.length <= 4 && images[0] === image &&
+    images.every(url => typeof url === 'string' && (url.startsWith('https://') || url === '/sample.png' || /^\/collection\.webp#(divine|couples|singles|vault)$/.test(url))));
+  const common = { title: title.trim(), description, image, images, collection_id, is_popular };
+  if (['vault','lamps','readymade'].includes(collection_id)) {
+    paise(body.price);
+    return { ...common, price: body.price, price_4in: null, price_6in: null, price_8in: null };
+  }
+  requireValid(['divine', 'singles', 'couples'].includes(collection_id));
+  const { price_4in, price_6in, price_8in } = body;
+  [price_4in, price_6in, price_8in].forEach(paise);
+  return { ...common, price: price_4in, price_4in, price_6in, price_8in };
 }

@@ -1,3 +1,5 @@
+import { useDialog } from '../lib/useDialog';
+import { ProductImage } from './Store';
 import React, { useState } from 'react';
 import * as Icons from 'lucide-react';
 import { api } from '../lib/api';
@@ -5,6 +7,7 @@ import type { Product } from '../App';
 import type { CartItem } from './CartDrawer';
 
 interface CustomizeModalProps {
+  initialSize: '4"' | '6"' | '8"';
   isOpen: boolean;
   onClose: () => void;
   product: Product | null;
@@ -14,12 +17,12 @@ interface CustomizeModalProps {
 }
 
 export const CustomizeModal: React.FC<CustomizeModalProps> = ({
-  isOpen,
+  initialSize, isOpen,
   onClose,
   product,
   onAddToCart,
 }) => {
-  const [selectedSize, setSelectedSize] = useState<'4"' | '6"' | '8"'>('4"');
+  const [selectedSize, setSelectedSize] = useState<'4"' | '6"' | '8"'>(initialSize);
   const [customPhotoUrl, setCustomPhotoUrl] = useState<string>('');
   const [photoPath, setPhotoPath] = useState('');
   const [isUploading, setIsUploading] = useState(false);
@@ -29,6 +32,7 @@ export const CustomizeModal: React.FC<CustomizeModalProps> = ({
   // Form error state
   const [orderError, setOrderError] = useState<string | null>(null);
 
+  const dialog = useDialog(isOpen, onClose);
   if (!isOpen || !product) return null;
 
   // Build product images array (with fallback to single image)
@@ -69,7 +73,7 @@ export const CustomizeModal: React.FC<CustomizeModalProps> = ({
 
   const handleAddToCartClick = () => {
     setOrderError(null);
-    if (['singles', 'couples'].includes(product.collection_id) && !customPhotoUrl) {
+    if (['divine', 'singles', 'couples'].includes(product.collection_id) && !customPhotoUrl) {
       setOrderError('Please upload a reference photo.');
       return;
     }
@@ -94,7 +98,7 @@ export const CustomizeModal: React.FC<CustomizeModalProps> = ({
 
   return (
     <div className="admin-modal-overlay" onClick={onClose}>
-      <div className="admin-modal customize-modal" data-lenis-prevent onClick={(e) => e.stopPropagation()}>
+      <div ref={dialog} role="dialog" aria-modal="true" aria-label="Customize your gift" className="admin-modal customize-modal" data-lenis-prevent onClick={(e) => e.stopPropagation()}>
         <button className="admin-modal-close" onClick={onClose} aria-label="Close customization">
           <Icons.X size={18} />
         </button>
@@ -102,7 +106,7 @@ export const CustomizeModal: React.FC<CustomizeModalProps> = ({
         {/* Modal Header details with Interactive Image Gallery */}
         <div className="cust-gallery-container">
           <div className="cust-featured-image-wrapper">
-            <img src={activeDisplayImage} alt={product.title} className="cust-featured-image" />
+            <ProductImage src={activeDisplayImage} alt={product.title} className="cust-featured-image" />
           </div>
 
           {/* Thumbnail strip if multiple images */}
@@ -115,7 +119,7 @@ export const CustomizeModal: React.FC<CustomizeModalProps> = ({
                   className={`cust-thumb-btn ${idx === selectedImageIndex ? 'active' : ''}`}
                   onClick={() => setSelectedImageIndex(idx)}
                 >
-                  <img src={imgUrl} alt={`${product.title} thumbnail ${idx + 1}`} className="cust-thumb-img" />
+                  <ProductImage src={imgUrl} alt={`${product.title} thumbnail ${idx + 1}`} className="cust-thumb-img" />
                 </button>
               ))}
             </div>
@@ -166,9 +170,9 @@ export const CustomizeModal: React.FC<CustomizeModalProps> = ({
 
         {/* Image upload section */}
         <div className="cust-form-section">
-          <h4 className="cust-section-title">Upload Reference Photo {['couples','singles'].includes(product.collection_id) ? '(required)' : '(optional)'}</h4>
+          <h4 className="cust-section-title">Upload Reference Photo {['divine','couples','singles'].includes(product.collection_id) ? '(required)' : '(optional)'}</h4>
           <p className="cust-section-subtitle">
-            Upload the face photo or couple picture to customize this 3D-printed miniature.
+            Use a clear photo of the statue or people you want us to model. Use sample photos on staging.
           </p>
 
           <div className="cust-upload-area">
@@ -184,12 +188,12 @@ export const CustomizeModal: React.FC<CustomizeModalProps> = ({
                   accept="image/jpeg,image/png,image/webp"
                   onChange={handlePhotoUpload}
                   disabled={isUploading}
-                  style={{ display: 'none' }}
+                  className="file-input"
                 />
               </div>
             ) : (
               <div className="cust-uploaded-preview">
-                <img src={customPhotoUrl} alt="Uploaded custom view" className="cust-preview-image" />
+                <ProductImage src={customPhotoUrl} alt="Uploaded custom view" className="cust-preview-image" />
                 <button
                   type="button"
                   className="cust-preview-remove-btn"

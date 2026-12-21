@@ -1,3 +1,4 @@
+import { ProductImage } from './Store';
 import React, { useState, useEffect } from 'react';
 import * as Icons from 'lucide-react';
 import { supabase } from '../lib/supabase';
@@ -112,7 +113,7 @@ export const MyOrders: React.FC<MyOrdersProps> = ({ userId }) => {
               <div className="my-order-card-top">
                 <div className="my-order-product-info">
                   {order.product_image && (
-                    <img
+                    <ProductImage
                       src={order.product_image}
                       alt={order.product_title}
                       className="my-order-product-img"
@@ -122,8 +123,7 @@ export const MyOrders: React.FC<MyOrdersProps> = ({ userId }) => {
                     <h4 className="my-order-product-title">{order.product_title}</h4>
                     <div className="my-order-meta-badges">
                       <span className="my-order-size-badge">
-                        <Icons.Ruler size={12} />
-                        {order.selected_size}
+                        {order.selected_size === 'Standard' ? 'Ready-made' : order.selected_size}
                       </span>
                       {order.custom_photo_url && (
                         <span className="my-order-custom-badge">

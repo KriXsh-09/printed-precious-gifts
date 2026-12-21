@@ -1,3 +1,4 @@
+import { useDialog } from '../lib/useDialog';
 import type { User } from '@supabase/supabase-js';
 import React, { useState } from 'react';
 import * as Icons from 'lucide-react';
@@ -24,6 +25,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
 
+  const dialog = useDialog(isOpen, onClose);
   if (!isOpen) return null;
 
   const handleAuth = async (e: React.FormEvent) => {
@@ -98,7 +100,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 
   return (
     <div className="auth-overlay" onClick={onClose}>
-      <div className="auth-modal" onClick={(e) => e.stopPropagation()}>
+      <div ref={dialog} role="dialog" aria-modal="true" aria-label="Account" className="auth-modal" onClick={(e) => e.stopPropagation()}>
         <button className="auth-close-btn" onClick={onClose} aria-label="Close modal">
           <Icons.X size={20} />
         </button>

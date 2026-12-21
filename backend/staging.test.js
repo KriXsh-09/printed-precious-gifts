@@ -7,10 +7,10 @@ create schema auth; create schema storage; create table auth.users(id uuid prima
 create function auth.uid() returns uuid language sql as $$ select null::uuid $$;
 create table storage.buckets(id text primary key,name text,public boolean);
 create table storage.objects(bucket_id text); alter table storage.objects enable row level security;`);
-for (const file of ['staging','phase1']) {
+for (const file of ['staging','phase1','phase2_samples','phase2_samples']) {
   await db.exec(fs.readFileSync(new URL('../supabase/' + file + '.sql', import.meta.url),'utf8'));
 }
 await db.exec('set role anon');
-assert.equal((await db.query('select * from products')).rows.length,2);
+assert.equal((await db.query('select * from products')).rows.length,4);
 await assert.rejects(db.exec('select * from orders'), e => e.code === '42501');
 await db.close();

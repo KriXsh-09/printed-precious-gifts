@@ -1,11 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHmac } from 'node:crypto';
-import { quote, checkCapture, verifySignature } from './security.js';
+import { productFields, quote, checkCapture, verifySignature } from './security.js';
 
 const user = { id: 'd64ac32a-3490-47a8-ae9e-5a8970f91506' };
 const product = { id: 1, title: 'Gift', price: 500, price_6in: 799.99, collection_id: 'divine' };
-const input = { product_id: 1, price: 799.99, quantity: 2, selected_size: '6"', address: 'Test',
+const input = { custom_photo_url: user.id + '/' + user.id + '.jpg', product_id: 1, price: 799.99, quantity: 2, selected_size: '6"', address: 'Test',
   customer_name: 'Demo', mobile_number: '1234567890', payment_status: 'paid', user_id: 'other', product_title: 'fake' };
 const row = { ...quote(input, product, user), razorpay_order_id: 'order_1' };
 const payment = { id: 'pay_1', amount: 159998, currency: 'INR', captured: true, status: 'captured', order_id: 'order_1' };
@@ -44,4 +44,22 @@ test('paid replay must refer to the same payment, cancelled orders stay closed',
   checkCapture([delivered], payment);
   assert.throws(() => checkCapture([delivered], { ...payment, id: 'pay_2' }));
   assert.throws(() => checkCapture([{ ...row, status: 'cancelled' }], payment));
+});
+
+test('all customized collections require photo and three prices, Vault accepts one', () => {
+  const fields = { ...product, image: '/sample.png', images: ['/sample.png'] };
+  for (const collection_id of ['divine','singles','couples']) {
+    const p = { ...fields, collection_id };
+    assert.throws(() => productFields(p));
+    assert.throws(() => quote({ ...input, custom_photo_url: null }, p, user));
+    const saved = productFields({ ...p, price_4in: 400, price_8in: 1200 });
+    assert.equal(saved.price, 400);
+    assert.equal(quote(input, { ...saved, id: 1 }, user).price, 799.99);
+  }
+  const vault = { ...productFields({ ...fields, collection_id: 'vault' }), id: 1 };
+  assert.equal(vault.price_6in, null);
+  const item = { ...input, price: 500, selected_size: 'Standard', custom_photo_url: null };
+  assert.equal(quote(item,vault,user).price,500);
+  assert.throws(() => quote({ ...item, selected_size: '4"' },vault,user));
+  assert.throws(() => quote({ ...item, custom_photo_url: input.custom_photo_url },vault,user));
 });

@@ -19,3 +19,13 @@ In catalog-only mode VITE_API_BASE_URL can optionally point to the isolated Rend
 ## Staged activation
 
 The storefront can now use staging Supabase Auth even before payments are ready. Set VITE_CATALOG_ONLY=false on the static site alongside its public Supabase settings. Never reuse production credentials. With only a publishable key, the API remains read-only. Adding SUPABASE_SERVICE_ROLE_KEY to the API enables role checks and staff tools independently of payments. Approve individual verified tester UUIDs in user_roles as customer or admin. Only those testers can upload or initiate payments. Require all three Razorpay test variables before payment endpoints can run. Verify /healthz after each change.
+
+## Phase 2 storefront checks
+
+Use supabase/phase2_samples.sql only in the dedicated staging project after the initial migrations. It updates unused starter examples and fills missing Divine and Couples collections. Product illustrations are generated samples. Confirm real photography, size and price data before any production rollout.
+
+- Browse the four collections, search, sort by price, open a product and reload its URL. Test the gallery and Escape.
+- On a Divine, Couples or Singles item select a height, then sign in with an approved staging account and add a sample reference. Check that the selected price follows through to the cart.
+- Add a Vault item and check the absence of sizes and uploads. Reload to verify per-account cart recovery. The cart retains a private storage reference without saving the image bytes, name, phone or address.
+- In Admin Dashboard, choose Add New Product. Toggle Customized and Vault. Check three prices against one, and edit the saved product to verify that switching to Vault clears all previous size prices.
+- Check PIN format and delivery estimates. Carrier serviceability, exact arrival dates and extra sizes beyond 4, 6 and 8 inches are outside the current integration. Payment processing still requires test configuration.

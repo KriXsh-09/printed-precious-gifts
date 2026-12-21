@@ -1,3 +1,5 @@
+import { useDialog } from '../lib/useDialog';
+import { ProductImage } from './Store';
 import React, { useState } from 'react';
 import * as Icons from 'lucide-react';
 import { api } from '../lib/api';
@@ -44,16 +46,19 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
 }) => {
   const [activeTab, setActiveTab] = useState<'products' | 'orders'>('products');
   const [isFormOpen, setIsFormOpen] = useState(false);
+  const dialog = useDialog(isFormOpen, () => setIsFormOpen(false));
   const [editingProduct, setEditingProduct] = useState<Product | null>(null);
 
   // Form Fields
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
+  const [selling, setSelling] = useState('');
   const [price4in, setPrice4in] = useState('');
   const [price6in, setPrice6in] = useState('');
   const [price8in, setPrice8in] = useState('');
   const [images, setImages] = useState<string[]>([]);
   const [collectionId, setCollectionId] = useState('divine');
+  const vault = ['vault','readymade','lamps'].includes(collectionId);
   const [isPopular, setIsPopular] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
@@ -165,7 +170,8 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
     setPrice4in('');
     setPrice6in('');
     setPrice8in('');
-    setImages(['https://files.catbox.moe/rix4zz.png']); // default fallback
+    setImages([]);
+    setSelling('');
     setCollectionId('divine');
     setIsPopular(false);
     setErrorMsg(null);
@@ -176,6 +182,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
 
   const openEditForm = (product: Product) => {
     setEditingProduct(product);
+    setSelling(String(product.price));
     setTitle(product.title);
     setDescription(product.description);
     setPrice4in(product.price_4in?.toString() || product.price.toString());
@@ -200,9 +207,13 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
     const parsedPrice6in = parseFloat(price6in);
     const parsedPrice8in = parseFloat(price8in);
 
-    if (isNaN(parsedPrice4in) || parsedPrice4in <= 0 ||
+    if (vault && !(Number(selling) > 0)) {
+      setErrorMsg('Enter a positive price.');
+      return;
+    }
+    if (!vault && (isNaN(parsedPrice4in) || parsedPrice4in <= 0 ||
         isNaN(parsedPrice6in) || parsedPrice6in <= 0 ||
-        isNaN(parsedPrice8in) || parsedPrice8in <= 0) {
+        isNaN(parsedPrice8in) || parsedPrice8in <= 0)) {
       setErrorMsg('Please enter valid positive prices for all sizes (4", 6", 8").');
       return;
     }
@@ -215,10 +226,8 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
     const payload = {
       title,
       description,
-      price: parsedPrice4in, // base price legacy fallback
-      price_4in: parsedPrice4in,
-      price_6in: parsedPrice6in,
-      price_8in: parsedPrice8in,
+      price: vault ? Number(selling) : parsedPrice4in,
+      ...(!vault && { price_4in: parsedPrice4in, price_6in: parsedPrice6in, price_8in: parsedPrice8in }),
       image: images[0], // primary thumbnail for backward compatibility
       images, // full images array
       collection_id: collectionId,
@@ -371,7 +380,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                       <tr key={product.id}>
                         <td>
                           <div className="admin-prod-cell">
-                            <img src={thumbImg} alt={product.title} className="admin-prod-thumb" />
+                            <ProductImage src={thumbImg} alt={product.title} className="admin-prod-thumb" />
                             <div>
                               <div className="admin-prod-title">{product.title}</div>
                               <div className="admin-prod-desc">{product.description || 'No description provided.'}</div>
@@ -515,11 +524,11 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                         <td>
                           <div className="admin-order-product-cell">
                             {order.product_image && (
-                              <img src={order.product_image} alt={order.product_title} className="admin-prod-thumb" />
+                              <ProductImage src={order.product_image} alt={order.product_title} className="admin-prod-thumb" />
                             )}
                             <div>
                               <div className="admin-prod-title">{order.product_title}</div>
-                              <div className="admin-prod-desc">Size: {order.selected_size}</div>
+                              <div className="admin-prod-desc">{order.selected_size==='Standard' ? 'Ready-made' : 'Size: '+order.selected_size}</div>
                             </div>
                           </div>
                         </td>
@@ -564,7 +573,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                               className="admin-action-btn view"
                               onClick={() => {
                                 alert(
-                                  `Order Details:\n\nOrder ID: ${order.id}\nCustomer: ${order.customer_name}\nEmail: ${order.user_email}\nPhone: ${order.mobile_number}\nAddress: ${order.address}\n\nProduct: ${order.product_title}\nSize: ${order.selected_size}\nPrice: ₹${Number(order.price).toFixed(2)}\nStatus: ${order.status}\n\nOrdered: ${formatDate(order.created_at)}`
+                                  `Order Details:\n\nOrder ID: ${order.id}\nCustomer: ${order.customer_name}\nEmail: ${order.user_email}\nPhone: ${order.mobile_number}\nAddress: ${order.address}\n\nProduct: ${order.product_title}\n${order.selected_size==='Standard'?'Ready-made':'Size: '+order.selected_size}\nPrice: ₹${Number(order.price).toFixed(2)}\nStatus: ${order.status}\n\nOrdered: ${formatDate(order.created_at)}`
                                 );
                               }}
                               aria-label="View order details"
@@ -587,7 +596,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
       {/* Add / Edit Form Modal */}
       {isFormOpen && (
         <div className="admin-modal-overlay" onClick={() => setIsFormOpen(false)}>
-          <div className="admin-modal" data-lenis-prevent onClick={(e) => e.stopPropagation()}>
+          <div ref={dialog} role="dialog" aria-modal="true" aria-label="Product details" className="admin-modal" data-lenis-prevent onClick={(e) => e.stopPropagation()}>
             <button className="admin-modal-close" onClick={() => setIsFormOpen(false)} aria-label="Close form">
               <Icons.X size={18} />
             </button>
@@ -596,7 +605,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
               {editingProduct ? 'Edit Product details' : 'Add New Product'}
             </h3>
             <p className="admin-modal-subtitle">
-              Fill in the details below to publish this 3D-printed creation.
+              {vault ? 'One price. Ready to ship without customization.' : 'Customers select a size and provide a reference photo.'}
             </p>
 
             {errorMsg && (
@@ -607,6 +616,16 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
             )}
 
             <form onSubmit={handleSubmit} className="admin-form">
+              <div className="kind-switch" role="group" aria-label="Product type">
+                <button type="button" aria-pressed={!vault} onClick={() => vault && setCollectionId('divine')}>Customized</button>
+                <button type="button" aria-pressed={vault} onClick={() => setCollectionId('vault')}>Vault · Ready-made</button>
+              </div>
+              {!vault && <div className="form-group">
+                <label htmlFor="prod-collection">Collection *</label>
+                <select id="prod-collection" value={collectionId} onChange={e => setCollectionId(e.target.value)}>
+                  {collectionsList.filter(c => c.id !== 'vault').map(c => <option key={c.id} value={c.id}>{c.label}</option>)}
+                </select>
+              </div>}
               <div className="form-group">
                 <label htmlFor="prod-title">Product Title *</label>
                 <input
@@ -620,6 +639,10 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
               </div>
 
               <div className="form-group">
+                {vault ? <>
+                  <label htmlFor="selling-price">Selling price (₹) *</label>
+                  <input type="number" min="0.01" step="0.01" id="selling-price" required value={selling} onChange={e => setSelling(e.target.value)} />
+                </> : <>
                 <label>Prices by Size (₹) *</label>
                 <div className="form-group-prices">
                   <div className="price-input-col">
@@ -659,14 +682,15 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                     />
                   </div>
                 </div>
+                </>}
               </div>
 
               <div className="form-group">
-                <label htmlFor="prod-desc">Description</label>
+                <label htmlFor="prod-desc" >Description</label>
                 <textarea
                   id="prod-desc"
                   rows={3}
-                  placeholder="Describe the customization options, scale, finish details..."
+                  placeholder={vault ? 'Describe this ready-made gift' : 'Describe the customization options and finish'}
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
                 />
@@ -679,7 +703,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                 <div className="admin-images-grid">
                   {images.map((imgUrl, index) => (
                     <div key={index} className="admin-image-slot filled">
-                      <img src={imgUrl} alt={`Product ${index + 1}`} className="admin-image-preview" />
+                      <ProductImage src={imgUrl} alt={`Product ${index + 1}`} className="admin-image-preview" />
                       <button
                         type="button"
                         className="admin-image-remove-btn"
@@ -727,20 +751,6 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
               </div>
 
               <div className="form-row">
-                <div className="form-group">
-                  <label htmlFor="prod-collection">Product Category *</label>
-                  <select
-                    id="prod-collection"
-                    value={collectionId}
-                    onChange={(e) => setCollectionId(e.target.value)}
-                  >
-                    {collectionsList.map((c) => (
-                      <option key={c.id} value={c.id}>
-                        {c.label}
-                      </option>
-                    ))}
-                  </select>
-                </div>
                 <div className="form-group checkbox-group">
                   <label className="checkbox-label">
                     <input
@@ -748,12 +758,12 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                       checked={isPopular}
                       onChange={(e) => setIsPopular(e.target.checked)}
                     />
-                    <span>Show in "Most Popular" Section</span>
+                    <span>Feature first in the shop</span>
                   </label>
                 </div>
               </div>
 
-              <button type="submit" className="admin-submit-btn">
+              <button type="submit" disabled={isUploading} className="admin-submit-btn">
                 <span>{editingProduct ? 'Save Product changes' : 'Publish Product'}</span>
                 <Icons.ArrowRight size={16} />
               </button>

@@ -1,3 +1,5 @@
+import { Shop, ProductPage } from './components/Store';
+import { ready, options, type Size } from './lib/pricing';
 import { catalogOnly, previewProducts, previewNotice } from './lib/catalogPreview';
 import type { User } from '@supabase/supabase-js';
 
@@ -13,40 +15,18 @@ declare global {
 }
 import { useState, useEffect, useRef } from 'react';
 import { Header } from './components/Header';
-import { Hero } from './components/Hero';
-import { MostPopular } from './components/MostPopular';
-import { WhyChooseUs } from './components/WhyChooseUs';
-import { OurCollection } from './components/OurCollection';
 import { CartDrawer } from './components/CartDrawer';
 import type { CartItem } from './components/CartDrawer';
 import { AuthModal } from './components/AuthModal';
 import { supabase } from './lib/supabase';
 import { API_BASE, api } from './lib/api';
 import * as Icons from 'lucide-react';
-import Lenis from 'lenis';
 import { AdminPanel } from './components/AdminPanel';
-import { CollectionView } from './components/CollectionView';
 import { CustomizeModal } from './components/CustomizeModal';
 import { MyOrders } from './components/MyOrders';
 import { Support } from './components/Support';
 import { Reviews } from './components/Reviews';
 import type { Review } from './components/Reviews';
-
-interface BackendData {
-  logo: {
-    text: string;
-    icon: string;
-  };
-  navigation: Array<{ label: string; href: string }>;
-  hero: {
-    title: string;
-    subtitle: string;
-    cta: {
-      text: string;
-      href: string;
-    };
-  };
-}
 
 export interface Product {
   id: number;
@@ -66,27 +46,10 @@ export interface Product {
 }
 
 function App() {
-  const [data] = useState<BackendData | null>({
-    logo: {
-      text: 'Giftworld',
-      icon: 'Gift'
-    },
-    navigation: [
-      { label: 'Most Popular', href: '#most-popular' },
-      { label: 'Our Collection', href: '#collection' },
-      { label: 'Vault', href: '#collections/vault' },
-      { label: 'Support', href: '#support' }
-    ],
-    hero: {
-      title: 'Perfect Gifts for your loved ones',
-      subtitle: 'Discover beautifully detailed deity statues, custom couple figurines, and personalized gifts crafted to perfection.',
-      cta: {
-        text: 'Explore Collection',
-        href: '#collection'
-      }
-    }
-  });
-  
+  const [loading, setLoading] = useState(!catalogOnly);
+  const [selectedSize, setSelectedSize] = useState<Size>('4"');
+  const [cartOwner,setCartOwner] = useState('');
+  const [cartNotice,setCartNotice] = useState('');
 
   // Cart, Auth & Products States
   const [user, setUser] = useState<User | null>(null);
@@ -106,7 +69,8 @@ function App() {
   const [pendingCustomizeProduct, setPendingCustomizeProduct] = useState<Product | null>(null);
   const [isCheckingOut, setIsCheckingOut] = useState(false);
 
-  const handleOpenCustomize = (product: Product) => {
+  const handleOpenCustomize = (product: Product, size: Size) => {
+    setSelectedSize(size);
     if (catalogOnly) return previewNotice();
     if (!user) {
       // User not logged in — save the product and prompt login
@@ -115,10 +79,10 @@ function App() {
       setIsAuthOpen(true);
       return;
     }
-    
+
     if (product.collection_id === 'vault' || product.collection_id === 'readymade' || product.collection_id === 'lamps') {
       handleAddToCart({
-        cartItemId: `${product.id}-vault-${crypto.randomUUID()}`,
+        cartItemId: `${product.id}-vault`,
         id: product.id,
         title: product.title,
         price: product.price,
@@ -127,33 +91,13 @@ function App() {
       });
       return;
     }
-    
+
     setCustomizeProduct(product);
   };
 
   useEffect(() => {
     currentViewRef.current = currentView;
   }, [currentView]);
-
-  // Initialize Lenis smooth scroll
-  useEffect(() => {
-    const lenis = new Lenis({
-      duration: 1.2,
-      easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
-      smoothWheel: true,
-    });
-
-    function raf(time: number) {
-      lenis.raf(time);
-      requestAnimationFrame(raf);
-    }
-
-    requestAnimationFrame(raf);
-
-    return () => {
-      lenis.destroy();
-    };
-  }, []);
 
   // Hash change listener for router
   useEffect(() => {
@@ -166,6 +110,8 @@ function App() {
         nextView = 'my-orders';
       } else if (hash === '#support' || hash.startsWith('#support/')) {
         nextView = 'support';
+      } else if (/^#product\/\d+$/.test(hash)) {
+        nextView = hash.slice(1);
       } else if (hash.startsWith('#collections/')) {
         const id = hash.replace('#collections/', '');
         nextView = `collection-${id}`;
@@ -174,12 +120,12 @@ function App() {
       const prevView = currentViewRef.current;
       setCurrentView(nextView);
 
-      const isHomeAnchor = hash && 
-        !hash.startsWith('#collections/') && 
-        !hash.startsWith('#support') && 
-        !hash.startsWith('#my-orders') && 
-        hash !== '#admin' && 
-        hash !== '#' && 
+      const isHomeAnchor = nextView === 'home' && hash &&
+        !hash.startsWith('#collections/') &&
+        !hash.startsWith('#support') &&
+        !hash.startsWith('#my-orders') &&
+        hash !== '#admin' &&
+        hash !== '#' &&
         hash !== '#/';
 
       if (isHomeAnchor) {
@@ -236,6 +182,7 @@ function App() {
       return () => controller.abort();
     }
     supabase.from('products').select('*').order('id').then(({ data, error }) => {
+      setLoading(false);
       if (error) alert('Catalog unavailable. Please refresh.');
       else setProducts(data);
     });
@@ -246,27 +193,16 @@ function App() {
   // Supabase Auth state listener
   useEffect(() => {
     if (catalogOnly) return;
-    // Check active session
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      if (session) {
-        setUser(session.user);
-      }
-    });
-
     // Listen to changes
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
-      if (session) {
-        setUser(session.user);
-        // Force redirect to home on sign in
-        window.location.hash = '';
-        setCurrentView('home');
-      } else {
-        setCart([]);
+      setUser(session?.user ?? null);
+      if (_event === 'TOKEN_REFRESHED') return;
+      if (!session) {
         setIsCartOpen(false);
         setAdminId(null);
         setCustomizeProduct(null);
-        setUser(null);
-        // Force redirect to home on sign out
+      }
+      if (_event === 'SIGNED_OUT') {
         window.location.hash = '';
         setCurrentView('home');
       }
@@ -276,7 +212,45 @@ function App() {
   }, []);
 
 
-  // Product CRUD Handlers
+  // Persist only product references, choices and private object keys per account.
+  useEffect(() => {
+    const owner = user?.id ?? '';
+    if (loading || cartOwner === owner) return;
+    let active = true;
+    queueMicrotask(() => {
+      if (!active) return;
+      let restored: CartItem[] = [];
+      let notice = '';
+      try {
+        const rows: CartItem[] = owner ? JSON.parse(localStorage.getItem('gw.cart.'+owner) || '[]') : [];
+        for (const item of rows) {
+          const p = products.find(p=>p.id===item.id);
+          const variant = p && options(p).find(o=>o.size===item.size);
+          if (!p || (ready(p) ? item.size!=='Standard' : !variant || !item.photoPath?.startsWith(owner+'/')) ||
+            !Number.isInteger(item.quantity) || item.quantity<1 || item.quantity>100) {
+            notice='Unavailable items were removed.';
+            continue;
+          }
+          const price = ready(p) ? p.price : variant!.price;
+          if (price!==item.price) notice='Prices have changed. Review your total before paying.';
+          restored.push({ id:p.id, title:p.title, image:p.image, cartItemId:item.cartItemId,
+            size:item.size, photoPath: ready(p)?undefined:item.photoPath, quantity:item.quantity, price });
+        }
+      } catch { restored=[]; }
+      setCartNotice(notice);
+      setCart(restored);
+      setCartOwner(owner);
+    });
+    return ()=>{ active=false; };
+  }, [user, products, loading, cartOwner]);
+
+  useEffect(()=>{
+    if (!cartOwner || user?.id!==cartOwner) return;
+    const rows = cart.map(({cartItemId,id,size,price,quantity,photoPath})=>({cartItemId,id,size,price,quantity,photoPath}));
+    try { localStorage.setItem('gw.cart.'+cartOwner,JSON.stringify(rows)); } catch { /* Private browsing */ }
+  },[cart,cartOwner,user]);
+
+  // Product CRUD
   const handleAddProduct = async (product: Omit<Product, 'id' | 'rating' | 'reviews'>) => {
     const res = await api('products', { method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(product) });
@@ -309,7 +283,7 @@ function App() {
       const existingItem = prevCart.find((item) => item.cartItemId === itemToAdd.cartItemId);
       if (existingItem) {
         return prevCart.map((item) =>
-          item.cartItemId === itemToAdd.cartItemId ? { ...item, quantity: item.quantity + 1 } : item
+          item.cartItemId === itemToAdd.cartItemId ? { ...item, quantity: Math.min(100,item.quantity + 1) } : item
         );
       }
       return [...prevCart, { ...itemToAdd, quantity: 1 }];
@@ -322,7 +296,7 @@ function App() {
       prevCart.map((item) => {
         if (item.cartItemId === cartItemId) {
           const newQty = item.quantity + delta;
-          return { ...item, quantity: newQty > 0 ? newQty : 1 };
+          return { ...item, quantity: Math.max(1,Math.min(100,newQty)) };
         }
         return item;
       })
@@ -480,14 +454,14 @@ function App() {
     setIsAuthOpen(true);
   };
 
-  const cartCount = cart.reduce((acc, item) => acc + item.quantity, 0);
+  const cartCount = user?.id!==cartOwner ? 0 : cart.reduce((acc, item) => acc + item.quantity, 0);
 
   return (
     <div className="app-wrapper">
       <main className="main-content">
-            <Header 
-              logoText={data?.logo?.text} 
-              navItems={data?.navigation}
+            <Header
+              logoText="Giftworld"
+              navItems={[{label:'Shop all',href:'#collection'}, {label:'Vault',href:'#collections/vault'}, {label:'How it works',href:'#how'}, {label:'Support',href:'#support'}]}
               cartCount={cartCount}
               onOpenCart={() => setIsCartOpen(true)}
               currentUser={user}
@@ -508,37 +482,23 @@ function App() {
               <MyOrders key={user.id} userId={user.id} />
             ) : currentView === 'support' ? (
               <Support />
-            ) : currentView.startsWith('collection-') ? (
-              <CollectionView
-                collectionId={currentView.replace('collection-', '')}
-                products={products}
-                onAddToCart={handleOpenCustomize}
-              />
+            ) : currentView.startsWith('product/') ? (
+              <ProductPage key={currentView} loading={loading} product={products.find(p=>p.id===Number(currentView.split('/')[1]))} choose={handleOpenCustomize}/>
             ) : (
               <>
-                <Hero 
-                  title={data?.hero?.title} 
-                  subtitle={data?.hero?.subtitle} 
-                  ctaText={data?.hero?.cta?.text} 
-                  ctaHref={data?.hero?.cta?.href} 
-                />
-                <MostPopular 
-                  onAddToCart={handleOpenCustomize} 
-                  // Pass down only marked popular items
-                  popularProducts={products.filter((p) => p.is_popular)} 
-                />
-                <WhyChooseUs />
-                <OurCollection />
+                <Shop key={currentView} products={products} loading={loading}
+                  category={currentView.startsWith('collection-') ? currentView.slice(11) : ''}/>
+                {currentView==='home' && reviews.length>0 &&
                 <Reviews
                   products={products}
                   reviews={reviews}
                   currentUser={user}
                   onAddReview={handleAddReview}
                   onOpenAuth={handleOpenAuth}
-                />
+                />}
               </>
             )}
-            
+
             {/* Elegant Footer */}
             <footer className="footer-container">
               <div className="footer-content">
@@ -567,25 +527,6 @@ function App() {
               </div>
               <div className="footer-bottom">
                 <p>&copy; {new Date().getFullYear()} Giftworld. All rights reserved.</p>
-                <div className="footer-socials">
-                  <a href="#instagram" aria-label="Instagram" className="social-icon-link">
-                    <svg viewBox="0 0 24 24" width="18" height="18" stroke="currentColor" strokeWidth="2.2" fill="none" strokeLinecap="round" strokeLinejoin="round">
-                      <rect x="2" y="2" width="20" height="20" rx="5" ry="5"></rect>
-                      <path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"></path>
-                      <line x1="17.5" y1="6.5" x2="17.51" y2="6.5"></line>
-                    </svg>
-                  </a>
-                  <a href="#facebook" aria-label="Facebook" className="social-icon-link">
-                    <svg viewBox="0 0 24 24" width="18" height="18" stroke="currentColor" strokeWidth="2.2" fill="none" strokeLinecap="round" strokeLinejoin="round">
-                      <path d="M18 2h-3a5 5 0 0 0-5 5v3H7v4h3v8h4v-8h3l1-4h-4V7a1 1 0 0 1 1-1h3z"></path>
-                    </svg>
-                  </a>
-                  <a href="#twitter" aria-label="Twitter" className="social-icon-link">
-                    <svg viewBox="0 0 24 24" width="18" height="18" stroke="currentColor" strokeWidth="2.2" fill="none" strokeLinecap="round" strokeLinejoin="round">
-                      <path d="M22 4s-.7 2.1-2 3.4c1.6 10-9.4 17.3-18 11.6 2.2.1 4.4-.6 6-2C3 15.5.5 9.6 3 5c2.2 2.6 5.6 4.1 9 4-.9-4.2 4-6.6 7-3.8 1.1 0 3-1.2 3-1.2z"></path>
-                    </svg>
-                  </a>
-                </div>
               </div>
             </footer>
 
@@ -593,7 +534,8 @@ function App() {
             <CartDrawer key={user?.id}
               isOpen={isCartOpen}
               onClose={() => setIsCartOpen(false)}
-              cartItems={cart}
+              notice={cartNotice}
+              cartItems={user?.id===cartOwner?cart:[]}
               onUpdateQuantity={handleUpdateQuantity}
               onRemoveItem={handleRemoveItem}
               onCheckout={handleCheckout}
@@ -617,7 +559,7 @@ function App() {
                   setTimeout(() => {
                     if (prod.collection_id === 'vault' || prod.collection_id === 'readymade' || prod.collection_id === 'lamps') {
                       handleAddToCart({
-                        cartItemId: `${prod.id}-vault-${crypto.randomUUID()}`,
+                        cartItemId: `${prod.id}-vault`,
                         id: prod.id,
                         title: prod.title,
                         price: prod.price,
@@ -635,6 +577,7 @@ function App() {
             <CustomizeModal key={user?.id + ':' + customizeProduct?.id}
               isOpen={customizeProduct !== null}
               onClose={() => setCustomizeProduct(null)}
+              initialSize={selectedSize}
               product={customizeProduct}
               userId={user?.id}
               userEmail={user?.email}

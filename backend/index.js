@@ -5,7 +5,7 @@ import { createClient } from '@supabase/supabase-js';
 import { randomUUID } from 'node:crypto';
 import Razorpay from 'razorpay';
 import sharp from 'sharp';
-import { requireValid, quote, paise, verifySignature, checkCapture } from './security.js';
+import { requireValid, quote, productFields, paise, verifySignature, checkCapture } from './security.js';
 
 function setting(name) {
   const value = process.env[name]?.trim();
@@ -190,13 +190,6 @@ app.put('/api/orders/:id/status', authenticated, admin, route(async (req, res) =
   res.sendStatus(204);
 }));
 
-function productFields(body) {
-  const { title, description, price, price_4in, price_6in, price_8in, image, images, collection_id, is_popular } = body;
-  requireValid(typeof title === 'string' && title.trim() && Array.isArray(images) &&
-    images.length && images[0] === image && images.every(url => typeof url === 'string' && url.startsWith('https://')));
-  [price, price_4in, price_6in, price_8in].forEach(paise);
-  return { title, description, price, price_4in, price_6in, price_8in, image, images, collection_id, is_popular };
-}
 app.post('/api/products', authenticated, admin, route(async (req, res) => {
   const { data } = await db.from('products').insert(productFields(req.body)).select().single().throwOnError();
   res.status(201).json(data);
