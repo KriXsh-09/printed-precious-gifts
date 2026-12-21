@@ -45,3 +45,29 @@ A late capture without enough capacity returns a conflict. Before enabling
 payments, implement reconciliation and refunds for these provider events.
 Uploads and checkout starts are throttled per account per API process.
 Use shared limits before scaling to multiple instances.
+
+## Phase 4 buyer checkout
+
+Apply supabase/phase4.sql after phase3.sql. A second checkout for the same
+account during an active reservation returns 423 and opens My Orders.
+Roll back the frontend and API together. The guard remains compatible with
+Phase 3 inserts, but the old client cannot resume interrupted orders.
+
+With Razorpay disabled, only an admin on the dedicated staging project can
+simulate payment. Use synthetic contact details and sample images. Simulation
+orders start with sim_ and affect staging inventory and history. Never use
+them as financial evidence or dispatch instructions.
+
+1. Add two different heights, review the order, edit the address and confirm.
+2. Start simulation, close the tab, then return to My Orders within 15 minutes.
+3. Check status and simulate payment. Verify one receipt, both lines and
+   the corrected address. Check stock and the admin order list.
+4. Repeat with an expired hold. The payment action should be unavailable.
+5. A separate customer account must have no access to these orders or photos.
+
+With Razorpay test keys configured, the simulator routes are disabled.
+Check payment status calls the provider before offering the same order again.
+A capture that conflicts with stock enters payment review and blocks fulfillment.
+Handle this manually until the Phase 5 refund workflow is ready. My Orders
+refreshes on focus and every 30 seconds while visible. Updates are in-app.
+Before launch test real test-mode webhooks, delivery coverage and tax policy.

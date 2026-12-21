@@ -9,6 +9,8 @@ import type { Product } from '../App';
 interface Order {
   id: string;
   user_id: string;
+  payment_status: string;
+  razorpay_order_id: string;
   user_email: string;
   customer_name: string;
   mobile_number: string;
@@ -528,17 +530,18 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                               <ProductImage src={order.product_image} alt={order.product_title} className="admin-prod-thumb" />
                             )}
                             <div>
-                              <div className="admin-prod-title">{order.product_title}</div>
+                              <div className="admin-prod-title">{order.product_title} × {order.quantity}</div>
+                              <small>{order.razorpay_order_id}</small>
                               <div className="admin-prod-desc">{order.selected_size==='Standard' ? 'Ready-made' : 'Size: '+order.selected_size}</div>
                             </div>
                           </div>
                         </td>
                         <td>
-                          <span className="admin-price-cell">₹{Number(order.price).toFixed(2)}</span>
+                          <span className="admin-price-cell">₹{(Number(order.price)*order.quantity).toFixed(2)}</span>
                         </td>
                         <td>
                           <div className="admin-status-select-wrapper">
-                            {togglingOrderId === order.id ? (
+                            {order.payment_status==='review' ? <strong>Payment review · Hold fulfillment</strong> : togglingOrderId === order.id ? (
                               <div className="admin-status-loading-spinner" style={{ padding: '6px 14px', display: 'inline-flex', alignItems: 'center' }}>
                                 <Icons.Loader size={14} className="spinner" />
                               </div>
@@ -574,7 +577,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                               className="admin-action-btn view"
                               onClick={() => {
                                 alert(
-                                  `Order Details:\n\nOrder ID: ${order.id}\nCustomer: ${order.customer_name}\nEmail: ${order.user_email}\nPhone: ${order.mobile_number}\nAddress: ${order.address}\n\nProduct: ${order.product_title}\n${order.selected_size==='Standard'?'Ready-made':'Size: '+order.selected_size}\nPrice: ₹${Number(order.price).toFixed(2)}\nStatus: ${order.status}\n\nOrdered: ${formatDate(order.created_at)}`
+                                  `Order Details:\n\nOrder ID: ${order.id}\nCustomer: ${order.customer_name}\nEmail: ${order.user_email}\nPhone: ${order.mobile_number}\nAddress: ${order.address}\n\nProduct: ${order.product_title}\n${order.selected_size==='Standard'?'Ready-made':'Size: '+order.selected_size}\nPrice: ₹${(Number(order.price)*order.quantity).toFixed(2)}\nStatus: ${order.status}\n\nOrdered: ${formatDate(order.created_at)}`
                                 );
                               }}
                               aria-label="View order details"

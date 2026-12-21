@@ -7,7 +7,7 @@ create schema auth; create schema storage; create table auth.users(id uuid prima
 create function auth.uid() returns uuid language sql as $$ select null::uuid $$;
 create table storage.buckets(id text primary key,name text,public boolean);
 create table storage.objects(bucket_id text); alter table storage.objects enable row level security;`);
-for (const file of ['staging','phase1','phase2_samples','phase2_samples','phase3']) {
+for (const file of ['staging','phase1','phase2_samples','phase2_samples','phase3','phase4']) {
   await db.exec(fs.readFileSync(new URL('../supabase/' + file + '.sql', import.meta.url),'utf8'));
 }
 await db.exec('set role anon');
@@ -27,6 +27,7 @@ await conflict(insert.replace('10.5','4'));
 await conflict(insert+', '+insert.split('values ')[1]);
 await db.exec(insert);
 await conflict(insert);
+await assert.rejects(db.exec(insert.replace('order_1','order_3')),e=>e.code==='PT423');
 await conflict('update products set stock=0 where id=1');
 await db.exec("update orders set reserved_until=now()-interval '1 hour'");
 await db.exec(insert.replace('order_1','order_2'));

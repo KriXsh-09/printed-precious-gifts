@@ -1,225 +1,148 @@
-import { ProductImage } from './Store';
-import React, { useState, useEffect } from 'react';
-import * as Icons from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { api } from '../lib/api';
 import { supabase } from '../lib/supabase';
+import { ProductImage } from './Store';
+import { PrivatePhoto } from './PrivatePhoto';
 
-interface Order {
-  id: string;
-  address: string;
-  product_title: string;
-  product_image: string | null;
-  selected_size: string;
-  custom_photo_url: string | null;
-  price: number;
-  quantity: number;
-  status: 'pending' | 'processing' | 'shipped' | 'delivered' | 'cancelled';
-  payment_status: 'pending' | 'paid' | 'failed';
-  created_at: string;
-}
-
-interface MyOrdersProps {
-  userId: string;
-}
-
-export const MyOrders: React.FC<MyOrdersProps> = ({ userId }) => {
-  const [orders, setOrders] = useState<Order[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    let active = true;
-    supabase.from('orders').select('id,product_title,product_image,selected_size,custom_photo_url,price,quantity,status,payment_status,created_at,address')
-      .eq('user_id', userId).order('created_at', { ascending: false })
-      .then(({ data, error }) => {
-        if (!active) return;
-        if (error) setError('Failed to load orders.');
-        else setOrders(data);
-        setLoading(false);
-      });
-    return () => { active = false; };
-  }, [userId]);
-
-  const formatDate = (dateStr: string) => {
-    const d = new Date(dateStr);
-    return d.toLocaleDateString('en-IN', {
-      day: 'numeric',
-      month: 'short',
-      year: 'numeric',
-    });
-  };
-
-  const formatTime = (dateStr: string) => {
-    const d = new Date(dateStr);
-    return d.toLocaleTimeString('en-IN', {
-      hour: '2-digit',
-      minute: '2-digit',
-    });
-  };
-
-  return (
-    <div className="my-orders-container">
-      {/* Nav Header */}
-      <div className="my-orders-nav-header">
-        <a href="#" className="back-home-btn">
-          <Icons.ArrowLeft size={16} />
-          <span>Back to Home</span>
-        </a>
-      </div>
-
-      <div className="my-orders-header">
-        <div className="my-orders-header-icon">
-          <Icons.Package size={28} />
-        </div>
-        <div>
-          <h1 className="my-orders-title">My Orders</h1>
-          <p className="my-orders-subtitle">Track your customized 3D-printed creations and their delivery status.</p>
-        </div>
-      </div>
-
-      {/* Loading State */}
-      {loading && (
-        <div className="my-orders-loading">
-          <Icons.Loader size={24} className="spinner" />
-          <span>Loading your orders...</span>
-        </div>
-      )}
-
-      {/* Error State */}
-      {error && (
-        <div className="my-orders-error">
-          <Icons.AlertCircle size={18} />
-          <span>{error}</span>
-        </div>
-      )}
-
-      {/* Empty State */}
-      {!loading && !error && orders.length === 0 && (
-        <div className="my-orders-empty">
-          <Icons.PackageOpen size={56} className="empty-orders-icon" />
-          <h3>No orders yet</h3>
-          <p>You haven't placed any orders yet. Browse our collection to find your perfect customized 3D-printed gift!</p>
-          <a href="#" className="my-orders-shop-btn">
-            <Icons.ShoppingBag size={16} />
-            <span>Start Shopping</span>
-          </a>
-        </div>
-      )}
-
-      {/* Orders List */}
-      {!loading && !error && orders.length > 0 && (
-        <div className="my-orders-list">
-          {orders.map((order) => (
-            <div key={order.id} className="my-order-card">
-              <div className="my-order-card-top">
-                <div className="my-order-product-info">
-                  {order.product_image && (
-                    <ProductImage
-                      src={order.product_image}
-                      alt={order.product_title}
-                      className="my-order-product-img"
-                    />
-                  )}
-                  <div className="my-order-details">
-                    <h4 className="my-order-product-title">{order.product_title}</h4>
-                    <div className="my-order-meta-badges">
-                      <span className="my-order-size-badge">
-                        {order.selected_size === 'Standard' ? 'Ready-made' : order.selected_size}
-                      </span>
-                      {order.custom_photo_url && (
-                        <span className="my-order-custom-badge">
-                          <Icons.ImageIcon size={12} />
-                          Custom Photo
-                        </span>
-                      )}
-                    </div>
-                    <p className="my-order-price">₹{Number(order.price).toFixed(2)}</p>
-                  </div>
-                </div>
-                <div className="my-order-status-section" style={{ display: 'flex', flexDirection: 'column', gap: '8px', alignItems: 'flex-end' }}>
-                  <span className={`my-order-status-badge ${order.status}`}>
-                    {order.status === 'pending' && (
-                      <>
-                        <Icons.Clock size={13} />
-                        <span>Pending</span>
-                      </>
-                    )}
-                    {order.status === 'processing' && (
-                      <>
-                        <Icons.Loader size={13} className="spinner" />
-                        <span>Processing</span>
-                      </>
-                    )}
-                    {order.status === 'shipped' && (
-                      <>
-                        <Icons.Truck size={13} />
-                        <span>Shipped</span>
-                      </>
-                    )}
-                    {order.status === 'delivered' && (
-                      <>
-                        <Icons.CheckCircle size={13} />
-                        <span>Delivered</span>
-                      </>
-                    )}
-                    {order.status === 'cancelled' && (
-                      <>
-                        <Icons.XCircle size={13} />
-                        <span>Cancelled</span>
-                      </>
-                    )}
-                  </span>
-
-                  {/* Payment Status Badge */}
-                  {order.payment_status && (
-                    <span className={`payment-status-badge ${order.payment_status}`} style={{
-                      fontSize: '0.72rem',
-                      fontWeight: 700,
-                      padding: '3px 8px',
-                      borderRadius: '6px',
-                      textTransform: 'capitalize',
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: '4px',
-                      backgroundColor: order.payment_status === 'paid' ? 'rgba(16, 185, 129, 0.1)' : 'rgba(239, 68, 68, 0.1)',
-                      color: order.payment_status === 'paid' ? '#10b981' : '#ef4444'
-                    }}>
-                      <Icons.CreditCard size={11} />
-                      <span>Payment: {order.payment_status}</span>
-                    </span>
-                  )}
-                </div>
-              </div>
-
-              <div className="my-order-card-bottom" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end' }}>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', flex: 1 }}>
-                  <div className="my-order-info-row">
-                    <span className="my-order-info-label">
-                      <Icons.Calendar size={13} />
-                      Ordered
-                    </span>
-                    <span className="my-order-info-value">{formatDate(order.created_at)} at {formatTime(order.created_at)}</span>
-                  </div>
-                  <div className="my-order-info-row">
-                    <span className="my-order-info-label">
-                      <Icons.MapPin size={13} />
-                      Delivery
-                    </span>
-                    <span className="my-order-info-value">{order.address}</span>
-                  </div>
-                  <div className="my-order-info-row">
-                    <span className="my-order-info-label">
-                      <Icons.Hash size={13} />
-                      Order ID
-                    </span>
-                    <span className="my-order-info-value my-order-id-text">{order.id.slice(0, 8).toUpperCase()}</span>
-                  </div>
-                </div>
-
-              </div>
-            </div>
-          ))}
-        </div>
-      )}
-    </div>
-  );
+type Line = {
+  id:string; razorpay_order_id:string; created_at:string; reserved_until:string;
+  product_title:string; product_image:string; quantity:number; price:number;
+  selected_size:string; custom_photo_url:string; payment_status:string; status:string;
+  customer_name:string; mobile_number:string; address:string;
 };
+type Verification = {razorpay_order_id:string;razorpay_payment_id:string;razorpay_signature:string};
+declare global {
+  interface Window { Razorpay?: new (options:object)=>{open():void} }
+}
+const money=new Intl.NumberFormat('en-IN',{style:'currency',currency:'INR'});
+const total=(rows:Line[])=>rows.reduce((sum,row)=>sum+Math.round(row.price*100)*row.quantity,0);
+
+function Receipt({rows,reload,now}:{now:number;rows:Line[];reload:()=>void}) {
+  const first=rows[0];
+  const ref=first.razorpay_order_id;
+  const simulated=ref.startsWith('sim_');
+  const paid=first.payment_status==='paid';
+  const pending=first.payment_status==='pending';
+  const active=Date.parse(first.reserved_until)>now;
+  const [busy,setBusy]=useState(false);
+  const [message,setMessage]=useState('');
+  const uncertain='Payment unconfirmed. Check status before paying again. If debited, contact support with this reference.';
+  async function check(pay:boolean) {
+    let opened=false;
+    setBusy(true);
+    setMessage('');
+    try {
+      const result=await (await api('orders/'+ref+'/check',{method:'POST'})).json();
+      if(result.state!=='resume' || !pay) {
+        const messages:Record<string,string>={
+          waiting:'Payment is being confirmed. Please wait.',
+          review:'Payment received. Please contact support before placing another order.',
+          expired:'Reservation expired. If you were debited, contact support before retrying.',
+          paid:'Payment confirmed.',resume:'No payment received yet. You can continue this checkout.'
+        };
+        setMessage(messages[result.state] || uncertain);
+        reload();
+        return;
+      }
+      if(result.razorpay_order_id!==ref || result.amount!==total(rows)) throw Error();
+      if(simulated && result.simulated) {
+        await api('simulation/'+ref,{method:'POST'});
+        reload();
+        return;
+      }
+      if(!window.Razorpay || simulated) throw Error();
+      const checkout=new window.Razorpay({
+        key:result.key_id,order_id:ref,amount:result.amount,currency:'INR',name:'Giftworld',
+        timeout:result.timeout,prefill:{name:first.customer_name,contact:first.mobile_number},
+        modal:{ondismiss:()=>{setMessage('Checkout closed. Check payment status before retrying.');setBusy(false);reload()}},
+        handler:async(response:Verification)=>{
+          try {
+            await api('orders/verify',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(response)});
+          } catch {setMessage(uncertain)}
+          finally {setBusy(false);reload()}
+        }
+      });
+      checkout.open();
+      opened=true;
+      return;
+    } catch {setMessage(uncertain);reload()}
+    finally {if(!opened) setBusy(false)}
+  }
+  return <article className="receipt">
+    <header><div><small>{new Date(first.created_at).toLocaleString('en-IN')} {simulated && ' · Simulation'}</small>
+      <h2>{paid?'Payment confirmed':pending?active?'Awaiting payment':'Reservation expired':first.payment_status==='review'?'Payment received · Contact support':'Payment failed'}</h2>
+      <code>{ref}</code></div><strong>{money.format(total(rows)/100)}</strong></header>
+    {rows.map(row=><div className="receipt-line" key={row.id}>
+      <ProductImage src={row.product_image||'/sample.png'} alt="" />
+      <div><strong>{row.product_title}</strong>
+        <p>{row.selected_size==='Standard'?'Ready-made':row.selected_size} · Qty {row.quantity} · {money.format(row.price*row.quantity)}</p>
+        {paid && <b>{row.status}</b>}</div>
+      {row.custom_photo_url && <PrivatePhoto path={row.custom_photo_url}/>}
+    </div>)}
+    <section><strong>Delivery</strong>
+      <p>{first.customer_name} · {first.mobile_number}</p><p>{first.address}</p></section>
+    {pending && <p>{active?'Reserved until '+new Date(first.reserved_until).toLocaleTimeString('en-IN'):'Check payment status before placing a new order.'}</p>}
+    <p role="status">{!paid && message}</p>
+    <footer>
+      {pending && active && <button disabled={busy} onClick={()=>check(true)}>{simulated?'Simulate payment · No charge':'Pay '+money.format(total(rows)/100)}</button>}
+      {pending && <button disabled={busy} onClick={()=>check(false)}>Check payment status</button>}
+      {paid && <button onClick={e=>{
+        const el=e.currentTarget.closest('article')!;
+        el.classList.add('printing');
+        window.print();
+        el.classList.remove('printing');
+      }}>Print receipt</button>}
+      <a href="#support">Order support</a>
+    </footer>
+  </article>;
+}
+
+export function MyOrders({userId,onPaid}:{userId:string;onPaid:(ref:string)=>void}) {
+  const [orders,setOrders]=useState<Line[]>();
+  const [now,setNow]=useState(Date.now);
+  const previous=useRef(new Map<string,string>());
+  const [version,setVersion]=useState(0);
+  const [notice,setNotice]=useState('');
+  const reload=()=>setVersion(v=>v+1);
+  useEffect(()=>{
+    let active=true;
+    let request=0;
+    const refresh=async()=>{
+      const id=++request;
+      const {data,error}=await supabase.from('orders')
+        .select('id,razorpay_order_id,created_at,reserved_until,product_title,product_image,quantity,price,selected_size,custom_photo_url,payment_status,status,customer_name,mobile_number,address')
+        .eq('user_id',userId).order('created_at',{ascending:false}).order('id');
+      if(!active || id!==request)return;
+      if(error){setNotice('Orders could not be refreshed. Please retry.');return}
+      setNow(Date.now());
+      setOrders(data);
+      const updates=new Set<string>();
+      for(const row of data){
+        const state=row.payment_status+' · '+row.status;
+        const prior=previous.current.get(row.id);
+        if(prior && prior!==state) updates.add(row.product_title+' · '+state);
+        previous.current.set(row.id,state);
+      }
+      for(const row of data) if(row.payment_status==='paid') onPaid(row.razorpay_order_id);
+      setNotice(updates.size ? Array.from(updates).join(' / ') : 'Updated at '+new Date().toLocaleTimeString('en-IN'));
+    };
+    void refresh();
+    const timer=setInterval(()=>{if(!document.hidden)void refresh()},30000);
+    window.addEventListener('focus',reload);
+    return ()=>{active=false;clearInterval(timer);window.removeEventListener('focus',reload)};
+  },[userId,version,onPaid]);
+  const groups=new Map<string,Line[]>();
+  for(const row of orders||[]){
+    const key=row.razorpay_order_id;
+    if(!groups.has(key))groups.set(key,[]);
+    groups.get(key)!.push(row);
+  }
+  return <main className="history">
+    <a href="#collection">← Browse gifts</a>
+    <h1>My orders</h1>
+    <button onClick={reload}>Refresh orders</button>
+    <p role="status">{notice || 'Loading orders…'}</p>
+    {orders?.length===0 && <p>No orders yet.</p>}
+    <div aria-live="polite">{Array.from(groups,([key,rows])=><Receipt now={now} key={key} rows={rows} reload={reload}/>)}</div>
+  </main>;
+}

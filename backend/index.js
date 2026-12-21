@@ -1,3 +1,4 @@
+import { recover, validateDelivery } from './recovery.js';
 import { limitPerMinute } from './limits.js';
 import 'dotenv/config';
 import express from 'express';
@@ -32,7 +33,7 @@ const gateway = paymentsReady ? new Razorpay({ key_id, key_secret }) : null;
 const photos = db.storage.from('private-customizations');
 const app = express();
 app.disable('x-powered-by');
-app.get("/healthz", (_req, res) => res.json({ environment: "staging", mode: "accounts", payments: paymentsReady ? "test" : "disabled" }));
+app.get("/healthz", (_req, res) => res.json({ environment: "staging", mode: "accounts", simulator: simulator, payments: paymentsReady ? "test" : "disabled" }));
 app.use(cors({ origin: setting('STOREFRONT_ORIGINS').split(',').map(s => s.trim()) }));
 app.use((req, res, next) => {
   res.set('Cache-Control', 'no-store');
@@ -106,22 +107,39 @@ const tester = route(async (req, res, next) => {
   requireValid(['admin', 'customer'].includes(data?.role), 403);
   next();
 });
+app.get('/api/photos/:file', authenticated, tester, limitPerMinute(90), route(async (req,res)=>{
+  requireValid(/^[a-f0-9-]{36}\.jpg$/.test(req.params.file));
+  const {data,error}=await photos.download(req.user.id+'/'+req.params.file);
+  requireValid(data && !error,404);
+  res.type('jpg').send(Buffer.from(await data.arrayBuffer()));
+}));
 app.post('/api/photos', authenticated, tester, ...upload);
 app.post('/api/products/image', authenticated, admin, ...upload);
 
-async function settle(orderId, paymentId, owner) {
-  requireValid(/^order_[a-zA-Z0-9]+$/.test(orderId) && /^pay_[a-zA-Z0-9]+$/.test(paymentId));
+const simulator = !paymentsReady && process.env.STAGING_PROJECT_REF === 'wperpxdowjrqmrdikpzy';
+async function settle(orderId, paymentId, owner, simulated=false) {
+  requireValid((simulated ? simulator && owner && /^sim_[a-f0-9]{32}$/.test(orderId) : /^order_[a-zA-Z0-9]+$/.test(orderId)) && /^pay_[a-zA-Z0-9]+$/.test(paymentId));
   const { data: rows } = await db.from('orders').select('user_id,price,quantity,status,payment_status,razorpay_order_id,razorpay_payment_id')
     .eq('razorpay_order_id', orderId).throwOnError();
   requireValid(rows.length && (!owner || rows.every(row => row.user_id === owner)), 404);
-  const payment = await gateway.payments.fetch(paymentId);
+  const payment = simulated ? {id:paymentId,order_id:orderId,status:'captured',captured:true,
+    amount:rows.reduce((sum,r)=>sum+paise(r.price)*r.quantity,0),currency:'INR'}
+    : await gateway.payments.fetch(paymentId);
   requireValid(payment.id === paymentId, 409);
+  if (rows.every(r=>r.payment_status==='review' && r.razorpay_payment_id===paymentId)) return 'review';
   checkCapture(rows, payment);
   if (rows.every(row => row.payment_status === 'paid')) return;
   // One conditional update covers every line. A duplicate callback cannot reopen a shipment.
-  const { data } = await db.from('orders').update({ payment_status: 'paid', status: 'processing',
+  const { data,error } = await db.from('orders').update({ payment_status: 'paid', status: 'processing',
     razorpay_payment_id: paymentId }).eq('razorpay_order_id', orderId)
-    .eq('payment_status', 'pending').eq('status', 'pending').select('id').throwOnError();
+    .eq('payment_status', 'pending').eq('status', 'pending').select('id');
+  if (error?.code==='PT409') {
+    // Captured after a stock conflict. Never release a print job.
+    await db.from('orders').update({payment_status:'review',razorpay_payment_id:paymentId,
+      reserved_until:null}).eq('razorpay_order_id',orderId).eq('payment_status','pending').throwOnError();
+    return 'review';
+  }
+  if (error) throw error;
   requireValid(data.length === rows.length, 409);
 }
 
@@ -143,16 +161,17 @@ app.use(express.json());
 app.post('/api/orders/verify', authenticated, route(async (req, res) => {
   const { razorpay_order_id: order, razorpay_payment_id: payment, razorpay_signature } = req.body;
   verifySignature(order + '|' + payment, razorpay_signature, key_secret);
-  await settle(order, payment, req.user.id);
+  requireValid(await settle(order,payment,req.user.id)!=='review',409);
   res.json({ status: 'success' });
 }));
 
-app.post('/api/orders/initiate', authenticated, tester, limitPerMinute(8), route(async (req, res) => {
+const initiate = simulated => route(async (req, res) => {
   const items = req.body;
   requireValid(Array.isArray(items) && items.length && items.length <= 30 &&
     items.every(i => Number.isSafeInteger(i?.product_id) && i.product_id > 0));
   const { data } = await db.from('products').select('*').in('id', items.map(i => i.product_id)).throwOnError();
   const rows = items.map(i => quote(i, data.find(p => p.id === i.product_id), req.user));
+  validateDelivery(rows);
   rows.sort((a,b)=>a.product_id-b.product_id);
   const totals = new Map();
   for (const row of rows) {
@@ -166,14 +185,36 @@ app.post('/api/orders/initiate', authenticated, tester, limitPerMinute(8), route
     }
   }
   const amount = rows.reduce((sum, row) => sum + paise(row.price) * row.quantity, 0);
-  const order = await gateway.orders.create({ amount, currency: 'INR', receipt: randomUUID() });
+  const order = simulated ? {id:'sim_'+randomUUID().replaceAll('-',''),amount,currency:'INR'} : await gateway.orders.create({ amount, currency: 'INR', receipt: randomUUID() });
   requireValid(order.id && Number(order.amount) === amount && order.currency === 'INR', 502);
   await db.from('orders').insert(rows.map(row => ({ ...row, razorpay_order_id: order.id }))).throwOnError();
-  res.status(201).json({ razorpay_order_id: order.id, amount, currency: 'INR', key_id });
-}));
+  res.status(201).json({ razorpay_order_id: order.id, amount, currency: 'INR', key_id, simulated });
+});
+app.post('/api/orders/initiate',authenticated,tester,limitPerMinute(8),initiate(false));
+if (simulator) {
+  app.post('/api/simulation',authenticated,admin,limitPerMinute(8),initiate(true));
+  app.post('/api/simulation/:reference',authenticated,admin,limitPerMinute(12),route(async(req,res)=>{
+    const ref=req.params.reference;
+    requireValid(/^sim_[a-f0-9]{32}$/.test(ref));
+    const {data}=await db.from('orders').select('reserved_until').eq('user_id',req.user.id)
+      .eq('razorpay_order_id',ref).eq('payment_status','pending').throwOnError();
+    requireValid(data.length && data.every(r=>Date.parse(r.reserved_until)>Date.now()),409);
+    const state=await settle(ref,'pay_'+ref.slice(4),req.user.id,true);
+    res.json({state:state || 'paid'});
+  }));
+}
 
+app.post('/api/orders/:reference/check', authenticated, limitPerMinute(12), route(async(req,res)=>{
+  const {reference}=req.params;
+  const simulated=simulator && /^sim_[a-f0-9]{32}$/.test(reference);
+  requireValid(simulated ? await isAdmin(req.user) : /^order_[a-zA-Z0-9]+$/.test(reference));
+  const {data}=await db.from('orders').select('user_id,razorpay_order_id,price,quantity,reserved_until,payment_status')
+    .eq('user_id',req.user.id).eq('razorpay_order_id',reference).throwOnError();
+    const provider=simulated ? {orders:{fetchPayments:async()=>({items:[]})}} : gateway;
+  res.json({...await recover(data,req.user.id,reference,provider,settle,key_id),simulated});
+}));
 app.get('/api/orders', authenticated, admin, route(async (req, res) => {
-  const { data } = await db.from('orders').select('*').eq('payment_status', 'paid')
+  const { data } = await db.from('orders').select('*').in('payment_status', ['paid','review'])
     .order('created_at', { ascending: false }).throwOnError();
   res.json(data.map(({ razorpay_signature, ...order }) => order));
 }));
@@ -214,7 +255,7 @@ app.delete('/api/products/:id', authenticated, admin, route(async (req, res) => 
   res.sendStatus(204);
 }));
 app.use((error, req, res, next) => {
-  const status = error.code === "PT409" ? 409 : [400,401,403,404,409,413,502].includes(error.status) ? error.status : 500;
+  const status = error.code==='PT423' ? 423 : error.code === "PT409" ? 409 : [400,401,403,404,409,413,502,503].includes(error.status) ? error.status : 500;
   console.error(req.method, req.route?.path, status);
   res.status(status).json({ error: 'Request could not be completed' });
 });

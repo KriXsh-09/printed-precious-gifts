@@ -3,17 +3,7 @@ import { ready, options, type Size } from './lib/pricing';
 import { catalogOnly, previewProducts, previewNotice } from './lib/catalogPreview';
 import type { User } from '@supabase/supabase-js';
 
-interface PaymentResponse {
-  razorpay_order_id: string;
-  razorpay_payment_id: string;
-  razorpay_signature: string;
-}
-declare global {
-  interface Window {
-    Razorpay?: new (options: object) => { open(): void };
-  }
-}
-import { useState, useEffect, useRef } from 'react';
+import { useCallback, useState, useEffect, useRef } from 'react';
 import { Header } from './components/Header';
 import { CartDrawer } from './components/CartDrawer';
 import type { CartItem } from './components/CartDrawer';
@@ -324,120 +314,48 @@ function App() {
 
     setIsCheckingOut(true);
     try {
-      const health = await fetch(API_BASE + '/healthz', { cache: 'no-store' });
-      if (!health.ok || (await health.json()).payments !== 'test') {
-        setIsCheckingOut(false);
-        alert('Test payments are disabled. Your cart is saved for this session.');
-        return;
-      }
-    } catch {
-      setIsCheckingOut(false);
-      alert('Staging API unavailable. Please retry in a moment.');
-      return;
-    }
-    if (!window.Razorpay) {
-      setIsCheckingOut(false);
-      alert('Razorpay payment gateway script is not loaded yet. Please check your internet connection or try again.');
-      return;
-    }
-
-    setIsCheckingOut(true);
-
-    try {
-      const orderPayloads = cart.map(item => ({
-        customer_name: shippingDetails?.customerName,
-        mobile_number: shippingDetails?.mobileNumber,
-        address: shippingDetails?.address,
-        product_id: item.id,
-        selected_size: item.size || 'Standard',
-        custom_photo_url: item.photoPath || null,
-        price: item.price,
-        quantity: item.quantity,
+      const payload=cart.map(item=>({
+        customer_name:shippingDetails?.customerName, mobile_number:shippingDetails?.mobileNumber,
+        address:shippingDetails?.address, product_id:item.id, selected_size:item.size || 'Standard',
+        custom_photo_url:item.photoPath || null, price:item.price, quantity:item.quantity
       }));
-
-      const { data: { session } } = await supabase.auth.getSession();
-      const token = session?.access_token;
-
-      // Initiate order on the backend to create Razorpay Order
-      const res = await fetch(`${API_BASE}/api/orders/initiate`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${token}`
-        },
-        body: JSON.stringify(orderPayloads)
+      const res=await api(simulate?'simulation':'orders/initiate',{
+        method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)
       });
-
-      if (!res.ok) {
-        throw new Error(res.status === 429 ? 'Please wait a minute before retrying.' : res.status === 409 ? 'Price or availability changed. Refresh and review your cart.' : 'Checkout unavailable. Check your details and try again.');
-      }
-
-      const orderData = await res.json();
-
-      // Open Razorpay Checkout Modal
-      const options = {
-        key: orderData.key_id,
-        amount: orderData.amount,
-        currency: orderData.currency || 'INR',
-        name: 'Giftworld',
-        description: 'Payment for your 3D printed gifts',
-        order_id: orderData.razorpay_order_id,
-        handler: async function (response: PaymentResponse) {
-          setIsCheckingOut(true);
-          try {
-            // Verify payment on backend
-            const verifyRes = await fetch(`${API_BASE}/api/orders/verify`, {
-              method: 'POST',
-              headers: {
-                'Content-Type': 'application/json',
-                'Authorization': `Bearer ${token}`
-              },
-              body: JSON.stringify({
-                razorpay_order_id: response.razorpay_order_id,
-                razorpay_payment_id: response.razorpay_payment_id,
-                razorpay_signature: response.razorpay_signature
-              })
-            });
-
-            if (!verifyRes.ok) {
-              throw new Error('Payment verification failed');
-            }
-
-            setCart([]);
-            setIsCartOpen(false);
-            alert('Payment successful and order placed!');
-            window.location.hash = '#my-orders';
-          } catch (verifyErr) {
-            console.error('Error during signature verification:', verifyErr);
-            alert('Confirming payment. Check My Orders before paying again.');
-            setIsCartOpen(false);
-            window.location.hash = '#my-orders';
-          } finally {
-            setIsCheckingOut(false);
-          }
-        },
-        prefill: {
-          name: shippingDetails?.customerName || user.user_metadata?.full_name || 'Customer',
-          contact: shippingDetails?.mobileNumber || '',
-          email: user.email || ''
-        },
-        theme: {
-          color: '#4f46e5'
-        },
-        modal: {
-          ondismiss: function () {
-            setIsCheckingOut(false);
-          }
-        }
-      };
-
-      const rzp = new window.Razorpay(options);
-      rzp.open();
-    } catch (err) {
-      alert(err instanceof Error ? err.message : 'Checkout unavailable.');
-      setIsCheckingOut(false);
-    }
+      const order=await res.json();
+      try {
+        localStorage.setItem('gw.attempt.'+user.id,JSON.stringify({ref:order.razorpay_order_id,
+          lines:cart.map(i=>[i.cartItemId,i.quantity])}));
+      } catch { /* Order history remains available. */ }
+      setIsCartOpen(false);
+      window.location.assign('#my-orders');
+      setHistoryVersion(v=>v+1);
+    } catch(err) {
+      if (err instanceof Error && err.message==='active') {
+        setIsCartOpen(false);
+        window.location.assign('#my-orders');
+        setHistoryVersion(v=>v+1);
+      } else alert(err instanceof Error?err.message:'Check My Orders before retrying.');
+    } finally {setIsCheckingOut(false)}
   };
+
+  const [historyVersion,setHistoryVersion]=useState(0);
+  const [simulationAvailable,setSimulationAvailable]=useState(false);
+  useEffect(()=>{
+    if(isAdmin) fetch(API_BASE+'/healthz').then(r=>r.json()).then(data=>setSimulationAvailable(data.simulator===true)).catch(()=>{});
+  },[isAdmin]);
+  const simulate=isAdmin && simulationAvailable;
+  const onPaid=useCallback((ref:string)=>{
+    if(!user || cartOwner!==user.id || loading) return;
+    try {
+      const key='gw.attempt.'+user.id;
+      const attempt=JSON.parse(localStorage.getItem(key)||'null');
+      if(attempt?.ref!==ref) return;
+      const lines=new Map<string,number>(attempt.lines);
+      setCart(prev=>prev.filter(i=>lines.get(i.cartItemId)!==i.quantity));
+      localStorage.removeItem(key);
+    } catch { /* Storage can be disabled. */ }
+  },[user,cartOwner,loading]);
 
   const handleSignOut = async () => {
     try {
@@ -483,7 +401,7 @@ function App() {
                 onDeleteProduct={handleDeleteProduct}
               />
             ) : currentView === 'my-orders' && user ? (
-              <MyOrders key={user.id} userId={user.id} />
+              <MyOrders key={user.id+historyVersion} userId={user.id} onPaid={onPaid} />
             ) : currentView === 'support' ? (
               <Support />
             ) : currentView.startsWith('product/') ? (
@@ -535,7 +453,7 @@ function App() {
             </footer>
 
             {/* Global Drawer and Modals */}
-            <CartDrawer key={user?.id}
+            <CartDrawer simulate={simulate} key={user?.id+String(isCartOpen)}
               isOpen={isCartOpen}
               onClose={() => setIsCartOpen(false)}
               notice={cartNotice}

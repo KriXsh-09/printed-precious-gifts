@@ -1,3 +1,4 @@
+import { PrivatePhoto } from './PrivatePhoto';
 import { useDialog } from '../lib/useDialog';
 import { ProductImage } from './Store';
 import React from 'react';
@@ -17,6 +18,7 @@ export interface CartItem {
 
 interface CartDrawerProps {
   notice: string;
+  simulate: boolean;
   isOpen: boolean;
   onClose: () => void;
   cartItems: CartItem[];
@@ -29,7 +31,7 @@ interface CartDrawerProps {
 export const CartDrawer: React.FC<CartDrawerProps> = ({
   isOpen,
   onClose,
-  notice, cartItems,
+  notice, simulate, cartItems,
   onUpdateQuantity,
   onRemoveItem,
   onCheckout,
@@ -42,6 +44,13 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
 
   const [pin,setPin] = React.useState('');
   const [message,setMessage] = React.useState('');
+  const [review,setReview]=React.useState(false);
+  const list=React.useRef<HTMLDivElement>(null);
+  const switchStep=(value:boolean)=>{
+    setReview(value);
+    list.current?.scrollTo(0,0);
+    requestAnimationFrame(()=>list.current?.focus());
+  };
   const handleCheckoutClick = () => {
     if (!shippingName.trim()) {
       setMessage('Please enter your full name for shipping.');
@@ -61,6 +70,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
       return;
     }
     setMessage('');
+    if (!review) return switchStep(true);
     onCheckout({
       customerName: shippingName.trim(),
       mobileNumber: shippingMobile.trim(),
@@ -78,14 +88,14 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
       <div ref={dialog} role="dialog" aria-modal="true" aria-label="Shopping cart" className="cart-drawer" data-lenis-prevent onClick={(e) => e.stopPropagation()}>
         {/* Drawer Header */}
         <div className="cart-drawer-header">
-          <h3>Your Cart ({cartItems.reduce((acc, item) => acc + item.quantity, 0)})</h3>
+          <h3>{review?'Review order':'Your Cart'} ({cartItems.reduce((acc, item) => acc + item.quantity, 0)})</h3>
           <button className="cart-close-btn" onClick={onClose} aria-label="Close cart">
             <Icons.X size={22} />
           </button>
         </div>
 
         {notice && <p role="status">{notice}</p>}
-        <div className="cart-drawer-content">
+        <div className="cart-drawer-content" tabIndex={-1} ref={list}>
           {cartItems.length === 0 ? (
             <div className="cart-empty-state">
               <Icons.ShoppingBag size={48} className="empty-cart-icon" />
@@ -97,6 +107,12 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
             </div>
           ) : (
             <div className="cart-items-list">
+              {review && <section className="delivery-review">
+                <h4>Deliver all items to</h4>
+                <p>{shippingName} · {shippingMobile}</p>
+                <p>{shippingAddress}, PIN {pin}</p>
+                <button disabled={isCheckingOut} onClick={()=>switchStep(false)}>Edit cart or delivery</button>
+              </section>}
               {cartItems.map((item) => (
                 <div key={item.cartItemId} className="cart-item-card">
                   <ProductImage src={item.image} alt={item.title} className="cart-item-img" />
@@ -111,7 +127,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                       </span>
                     )}
 
-                    {item.photoPath && !item.customPhotoUrl && <small>Private photo attached</small>}
+                    {item.photoPath && !item.customPhotoUrl && <PrivatePhoto path={item.photoPath}/>}
                     {item.customPhotoUrl && (
                       <div className="cart-item-details-list">
                         <span className="cart-item-custom-badge">Custom Photo</span>
@@ -119,9 +135,9 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                       </div>
                     )}
 
-                    <p className="cart-item-price">₹{item.price.toFixed(2)}</p>
+                    {!review && <p className="cart-item-price">₹{item.price.toFixed(2)}</p>}
                     
-                    <div className="cart-item-controls">
+                    {review ? <strong>Qty {item.quantity} · ₹{(item.quantity*item.price).toFixed(2)}</strong> : <div className="cart-item-controls">
                       <div className="quantity-selector">
                         <button 
                           className="qty-btn" 
@@ -145,11 +161,11 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                       >
                         <Icons.Trash2 size={16} />
                       </button>
-                    </div>
+                    </div>}
                   </div>
                 </div>
               ))}
-              {/* Shipping Address Form */}
+              {!review &&
               <div className="cart-shipping-form" style={{ marginTop: '24px', padding: '16px', backgroundColor: 'rgba(0,0,0,0.02)', borderRadius: '16px', border: '1px solid rgba(0,0,0,0.05)' }}>
                 <h4 style={{ fontSize: '0.95rem', fontWeight: 700, marginBottom: '12px', display: 'flex', alignItems: 'center', gap: '6px', color: 'var(--text-dark)' }}>
                   <Icons.MapPin size={16} />
@@ -159,7 +175,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                   <div className="form-group" style={{ gap: '2px' }}>
                     <label htmlFor="cart-ship-name" style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-dark)' }}>Full Name *</label>
                     <input
-                      id="cart-ship-name"
+                      id="cart-ship-name" maxLength={120} autoComplete="name"
                       type="text"
                       placeholder="e.g. Rahul Sharma"
                       value={shippingName}
@@ -170,7 +186,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                   <div className="form-group" style={{ gap: '2px' }}>
                     <label htmlFor="cart-ship-mobile" style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-dark)' }}>Mobile Number *</label>
                     <input
-                      id="cart-ship-mobile"
+                      id="cart-ship-mobile" autoComplete="tel"
                       type="tel"
                       placeholder="e.g. 9876543210"
                       value={shippingMobile}
@@ -181,7 +197,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                   <div className="form-group" style={{ gap: '2px' }}>
                     <label htmlFor="cart-ship-address" style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-dark)' }}>Shipping Address *</label>
                     <textarea
-                      id="cart-ship-address"
+                      id="cart-ship-address" maxLength={588} autoComplete="street-address"
                       rows={2}
                       placeholder="House, street, city and state"
                       value={shippingAddress}
@@ -194,7 +210,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                       onChange={e=>setPin(e.target.value.replace(/[^0-9]/g,''))} placeholder="Six digits" />
                   </label>
                 </div>
-              </div>
+              </div>}
             </div>
           )}
         </div>
@@ -202,9 +218,10 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
         {/* Drawer Footer */}
         {cartItems.length > 0 && (
           <div className="cart-drawer-footer">
+            {review && simulate && <small>Staging simulation · No money will be taken</small>}
             {message && <p role="alert">{message}</p>}
             <div className="cart-summary-row">
-              <span>Subtotal</span>
+              <span>{review?'Order total':'Subtotal'}</span>
               <span className="cart-subtotal-val">₹{subtotal.toFixed(2)}</span>
             </div>
             <p className="cart-tax-notice" style={{ fontStyle: 'italic', marginBottom: '10px' }}>
@@ -222,7 +239,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                 </>
               ) : (
                 <>
-                  <span>Continue to payment • ₹{subtotal.toFixed(2)}</span>
+                  <span>{!review?'Review order':simulate?'Start simulation':'Continue to payment'} • ₹{subtotal.toFixed(2)}</span>
                   <Icons.ArrowRight size={16} />
                 </>
               )}
