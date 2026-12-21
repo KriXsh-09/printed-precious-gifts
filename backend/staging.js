@@ -12,7 +12,11 @@ if (!/^[a-z0-9]{20}$/.test(ref || '') || ref === 'nealakkkimmolutfdjiy' ||
   throw Error('Staging project or payment mode mismatch');
 }
 if (env.SUPABASE_SERVICE_ROLE_KEY?.trim()) {
-  await import('./index.js');
+  const { server } = await import('./index.js');
+  if (env.RUN_STAGING_CHECK === 'true') {
+    const { checkStaging } = await import('./staging-check.js');
+    checkStaging(server).catch(() => console.error('GW-CHECK interrupted'));
+  }
 } else {
   const db = createClient(env.SUPABASE_URL, env.SUPABASE_PUBLISHABLE_KEY, {
     auth: { persistSession: false, autoRefreshToken: false }
