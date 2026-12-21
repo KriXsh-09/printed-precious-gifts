@@ -29,3 +29,19 @@ Use supabase/phase2_samples.sql only in the dedicated staging project after the 
 - Add a Vault item and check the absence of sizes and uploads. Reload to verify per-account cart recovery. The cart retains a private storage reference without saving the image bytes, name, phone or address.
 - In Admin Dashboard, choose Add New Product. Toggle Customized and Vault. Check three prices against one, and edit the saved product to verify that switching to Vault clears all previous size prices.
 - Check PIN format and delivery estimates. Carrier serviceability, exact arrival dates and extra sizes beyond 4, 6 and 8 inches are outside the current integration. Payment processing still requires test configuration.
+
+## Phase 3 inventory
+
+Apply supabase/phase3.sql once after Phase 1 and before the new API.
+Legacy prices remain readable. New custom listings support 1–20 distinct
+heights in half-inch increments from 0.5 to 99 inches. Vault uses one price.
+Blank stock leaves capacity untracked. Zero blocks checkout. Custom slots
+are pooled across heights per listing. Pausing keeps the listing visible.
+
+The checkout insert reserves capacity for 15 minutes. Displayed stock is
+on hand, including temporary holds. The database checks active holds at
+checkout and debits on payment. Cancellation restores a tracked debit once.
+A late capture without enough capacity returns a conflict. Before enabling
+payments, implement reconciliation and refunds for these provider events.
+Uploads and checkout starts are throttled per account per API process.
+Use shared limits before scaling to multiple instances.

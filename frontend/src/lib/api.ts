@@ -7,6 +7,6 @@ export async function api(path: string, options: RequestInit = {}) {
   const headers = new Headers(options.headers);
   headers.set('Authorization', 'Bearer ' + session.access_token);
   const response = await fetch(API_BASE + '/api/' + path, { ...options, headers });
-  if (!response.ok) throw new Error('Request failed. Please refresh and try again.');
+  if (!response.ok) throw new Error(response.status === 429 ? "Too many requests. Please wait one minute." : 'Request failed. Please refresh and try again.');
   return response;
 }

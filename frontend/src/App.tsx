@@ -33,6 +33,10 @@ export interface Product {
   title: string;
   description: string;
   price: number;
+  size_prices?: Record<string,number> | null;
+  is_available?: boolean;
+  stock?: number | null;
+  revision?: number;
   price_4in?: number;
   price_6in?: number;
   price_8in?: number;
@@ -226,7 +230,7 @@ function App() {
         for (const item of rows) {
           const p = products.find(p=>p.id===item.id);
           const variant = p && options(p).find(o=>o.size===item.size);
-          if (!p || (ready(p) ? item.size!=='Standard' : !variant || !item.photoPath?.startsWith(owner+'/')) ||
+          if (!p || p.is_available===false || p.stock===0 || (ready(p) ? item.size!=='Standard' : !variant || !item.photoPath?.startsWith(owner+'/')) ||
             !Number.isInteger(item.quantity) || item.quantity<1 || item.quantity>100) {
             notice='Unavailable items were removed.';
             continue;
@@ -365,7 +369,7 @@ function App() {
       });
 
       if (!res.ok) {
-        throw new Error(res.status === 409 ? 'Price changed. Refresh and review your cart.' : 'Checkout unavailable. Check your details and try again.');
+        throw new Error(res.status === 429 ? 'Please wait a minute before retrying.' : res.status === 409 ? 'Price or availability changed. Refresh and review your cart.' : 'Checkout unavailable. Check your details and try again.');
       }
 
       const orderData = await res.json();

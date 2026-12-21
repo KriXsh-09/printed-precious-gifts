@@ -46,7 +46,7 @@ test('paid replay must refer to the same payment, cancelled orders stay closed',
   assert.throws(() => checkCapture([{ ...row, status: 'cancelled' }], payment));
 });
 
-test('all customized collections require photo and three prices, Vault accepts one', () => {
+test('legacy custom collections require photo and three prices, Vault accepts one', () => {
   const fields = { ...product, image: '/sample.png', images: ['/sample.png'] };
   for (const collection_id of ['divine','singles','couples']) {
     const p = { ...fields, collection_id };
@@ -62,4 +62,23 @@ test('all customized collections require photo and three prices, Vault accepts o
   assert.equal(quote(item,vault,user).price,500);
   assert.throws(() => quote({ ...item, selected_size: '4"' },vault,user));
   assert.throws(() => quote({ ...item, custom_photo_url: input.custom_photo_url },vault,user));
+});
+
+import { limitPerMinute } from './limits.js';
+test('custom heights, stock and paused listings', () => {
+  const fields = { ...product, image:'/sample.png', images:['/sample.png'], stock:2, size_prices:{'10.5':700,'3':200} };
+  const saved = { ...productFields(fields), id:1 };
+  assert.equal(saved.price,200);
+  const item = {...input,selected_size:'10.5"',price:700};
+  assert.equal(quote(item,saved,user).price,700);
+  assert.throws(()=>quote(input,saved,user));
+  for (const change of [{stock:1},{is_available:false}])
+    assert.throws(()=>quote(item,{...saved,...change},user));
+  for (const change of [{stock:-1},{stock:0.5},{size_prices:{}},{size_prices:{'3.1':5}},{size_prices:{'12':-9}}])
+    assert.throws(()=>productFields({...fields,...change}));
+});
+test('limits isolate authenticated accounts', () => {
+  const limit=limitPerMinute(1);
+  const request=id=>limit({user:{id}},{set(){return this},sendStatus:code=>code},()=>200);
+  assert.deepEqual(['a','a','b'].map(request),[200,429,200]);
 });

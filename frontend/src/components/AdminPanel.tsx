@@ -1,3 +1,4 @@
+import { options } from '../lib/pricing';
 import { useDialog } from '../lib/useDialog';
 import { ProductImage } from './Store';
 import React, { useState } from 'react';
@@ -53,9 +54,9 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [selling, setSelling] = useState('');
-  const [price4in, setPrice4in] = useState('');
-  const [price6in, setPrice6in] = useState('');
-  const [price8in, setPrice8in] = useState('');
+  const [variants,setVariants] = useState<{height:string;price:string}[]>([]);
+  const [stock,setStock] = useState('');
+  const [available,setAvailable] = useState(true);
   const [images, setImages] = useState<string[]>([]);
   const [collectionId, setCollectionId] = useState('divine');
   const vault = ['vault','readymade','lamps'].includes(collectionId);
@@ -166,10 +167,10 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   const openAddForm = () => {
     setEditingProduct(null);
     setTitle('');
+    setVariants(['4','6','8'].map(height=>({height,price:''})));
+    setStock('');
+    setAvailable(true);
     setDescription('');
-    setPrice4in('');
-    setPrice6in('');
-    setPrice8in('');
     setImages([]);
     setSelling('');
     setCollectionId('divine');
@@ -185,9 +186,9 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
     setSelling(String(product.price));
     setTitle(product.title);
     setDescription(product.description);
-    setPrice4in(product.price_4in?.toString() || product.price.toString());
-    setPrice6in(product.price_6in?.toString() || (product.price * 1.5).toString());
-    setPrice8in(product.price_8in?.toString() || (product.price * 2).toString());
+    setVariants(options(product).map(o=>({height:o.size.slice(0,-1),price:String(o.price)})));
+    setStock(String(product.stock??''));
+    setAvailable(product.is_available!==false);
     // Populate images from product.images array, or fall back to single image
     const productImages = (product.images && product.images.length > 0) ? product.images : [product.image];
     setImages(productImages);
@@ -203,18 +204,14 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
     e.preventDefault();
     setErrorMsg(null);
 
-    const parsedPrice4in = parseFloat(price4in);
-    const parsedPrice6in = parseFloat(price6in);
-    const parsedPrice8in = parseFloat(price8in);
+    const prices = Object.fromEntries(variants.map(v=>[Number(v.height),Number(v.price)]));
 
     if (vault && !(Number(selling) > 0)) {
       setErrorMsg('Enter a positive price.');
       return;
     }
-    if (!vault && (isNaN(parsedPrice4in) || parsedPrice4in <= 0 ||
-        isNaN(parsedPrice6in) || parsedPrice6in <= 0 ||
-        isNaN(parsedPrice8in) || parsedPrice8in <= 0)) {
-      setErrorMsg('Please enter valid positive prices for all sizes (4", 6", 8").');
+    if (!vault && Object.keys(prices).length !== variants.length) {
+      setErrorMsg('Each height needs to be unique.');
       return;
     }
 
@@ -226,8 +223,11 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
     const payload = {
       title,
       description,
-      price: vault ? Number(selling) : parsedPrice4in,
-      ...(!vault && { price_4in: parsedPrice4in, price_6in: parsedPrice6in, price_8in: parsedPrice8in }),
+      price: vault ? Number(selling) : Math.min(...Object.values(prices)),
+      ...(!vault && { size_prices: prices }),
+      stock: stock==='' ? null : Number(stock),
+      is_available: available,
+      revision: editingProduct?.revision,
       image: images[0], // primary thumbnail for backward compatibility
       images, // full images array
       collection_id: collectionId,
@@ -239,7 +239,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
       else await onAddProduct(payload);
       setIsFormOpen(false);
     } catch {
-      setErrorMsg('Save failed. Check your session and product details.');
+      setErrorMsg('Save failed. Refresh to check for stock changes and try again.');
     }
   };
 
@@ -400,6 +400,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                         </td>
                         <td>
                           <span className="admin-price-cell">₹{product.price.toFixed(2)}</span>
+                          <div className="admin-prod-desc">{product.is_available===false?'Paused':product.stock==null?'Untracked':product.stock+' remaining'}</div>
                         </td>
                         <td>
                           {product.is_popular ? (
@@ -615,7 +616,8 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
               </div>
             )}
 
-            <form onSubmit={handleSubmit} className="admin-form">
+            <div className="editor-scroll">
+            <form id="product-editor" onSubmit={handleSubmit} className="admin-form">
               <div className="kind-switch" role="group" aria-label="Product type">
                 <button type="button" aria-pressed={!vault} onClick={() => vault && setCollectionId('divine')}>Customized</button>
                 <button type="button" aria-pressed={vault} onClick={() => setCollectionId('vault')}>Vault · Ready-made</button>
@@ -643,46 +645,26 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                   <label htmlFor="selling-price">Selling price (₹) *</label>
                   <input type="number" min="0.01" step="0.01" id="selling-price" required value={selling} onChange={e => setSelling(e.target.value)} />
                 </> : <>
-                <label>Prices by Size (₹) *</label>
-                <div className="form-group-prices">
-                  <div className="price-input-col">
-                    <label htmlFor="prod-price-4in" style={{ fontSize: '0.8rem', color: '#6b7280', marginBottom: '4px' }}>4" Size</label>
-                    <input
-                      id="prod-price-4in"
-                      type="number"
-                      step="0.01"
-                      placeholder="e.g., 500"
-                      value={price4in}
-                      onChange={(e) => setPrice4in(e.target.value)}
-                      required
-                    />
-                  </div>
-                  <div className="price-input-col">
-                    <label htmlFor="prod-price-6in" style={{ fontSize: '0.8rem', color: '#6b7280', marginBottom: '4px' }}>6" Size</label>
-                    <input
-                      id="prod-price-6in"
-                      type="number"
-                      step="0.01"
-                      placeholder="e.g., 800"
-                      value={price6in}
-                      onChange={(e) => setPrice6in(e.target.value)}
-                      required
-                    />
-                  </div>
-                  <div className="price-input-col">
-                    <label htmlFor="prod-price-8in" style={{ fontSize: '0.8rem', color: '#6b7280', marginBottom: '4px' }}>8" Size</label>
-                    <input
-                      id="prod-price-8in"
-                      type="number"
-                      step="0.01"
-                      placeholder="e.g., 1200"
-                      value={price8in}
-                      onChange={(e) => setPrice8in(e.target.value)}
-                      required
-                    />
-                  </div>
-                </div>
+                {variants.map((v,i)=><div className="height-row" key={i}>
+                  <label>Height (in)
+                    <input type="number" min="0.5" max="99" step="0.5" required value={v.height}
+                      onChange={e=>setVariants(variants.map((row,j)=>i===j?{...row,height:e.target.value}:row))}/>
+                  </label>
+                  <label>Price (₹)
+                    <input type="number" min="0.01" step="0.01" required value={v.price}
+                      onChange={e=>setVariants(variants.map((row,j)=>i===j?{...row,price:e.target.value}:row))}/>
+                  </label>
+                  <button type="button" aria-label={'Remove height '+(i+1)} disabled={variants.length<=1}
+                    onClick={()=>setVariants(variants.filter((_,j)=>i!==j))}><Icons.Minus size={16}/></button>
+                </div>)}
+                <button className="add-height" type="button" disabled={variants.length>=20}
+                  onClick={()=>setVariants([...variants,{height:'',price:''}])}>+ Add height</button>
                 </>}
+              </div>
+              <div className="form-group">
+                <label htmlFor="stock">{vault?'Stock on hand':'Production slots across all heights'}</label>
+                <input id="stock" type="number" min="0" max="1000000" placeholder="Leave blank for unlimited" value={stock} onChange={e=>setStock(e.target.value)}/>
+                <label className="checkbox-label"><input type="checkbox" checked={available} onChange={e=>setAvailable(e.target.checked)}/> Accept orders</label>
               </div>
 
               <div className="form-group">
@@ -763,11 +745,12 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                 </div>
               </div>
 
-              <button type="submit" disabled={isUploading} className="admin-submit-btn">
+            </form>
+            </div>
+              <button form="product-editor" type="submit" disabled={isUploading} className="admin-submit-btn">
                 <span>{editingProduct ? 'Save Product changes' : 'Publish Product'}</span>
                 <Icons.ArrowRight size={16} />
               </button>
-            </form>
           </div>
         </div>
       )}

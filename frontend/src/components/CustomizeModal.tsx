@@ -1,3 +1,4 @@
+import { options } from '../lib/pricing';
 import { useDialog } from '../lib/useDialog';
 import { ProductImage } from './Store';
 import React, { useState } from 'react';
@@ -7,7 +8,7 @@ import type { Product } from '../App';
 import type { CartItem } from './CartDrawer';
 
 interface CustomizeModalProps {
-  initialSize: '4"' | '6"' | '8"';
+  initialSize: string;
   isOpen: boolean;
   onClose: () => void;
   product: Product | null;
@@ -22,7 +23,7 @@ export const CustomizeModal: React.FC<CustomizeModalProps> = ({
   product,
   onAddToCart,
 }) => {
-  const [selectedSize, setSelectedSize] = useState<'4"' | '6"' | '8"'>(initialSize);
+  const [selectedSize, setSelectedSize] = useState(initialSize);
   const [customPhotoUrl, setCustomPhotoUrl] = useState<string>('');
   const [photoPath, setPhotoPath] = useState('');
   const [isUploading, setIsUploading] = useState(false);
@@ -43,12 +44,7 @@ export const CustomizeModal: React.FC<CustomizeModalProps> = ({
   const activeDisplayImage = productImages[selectedImageIndex] || productImages[0] || product.image;
 
   // Pricing based on selected size
-  const getPriceForSize = (): number => {
-    if (selectedSize === '4"') return product.price_4in || product.price;
-    if (selectedSize === '6"') return product.price_6in || product.price * 1.5;
-    if (selectedSize === '8"') return product.price_8in || product.price * 2.0;
-    return product.price;
-  };
+  const getPriceForSize = () => options(product).find(o=>o.size===selectedSize)!.price;
 
   const handlePhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -137,32 +133,12 @@ export const CustomizeModal: React.FC<CustomizeModalProps> = ({
         <div className="cust-form-section">
           <h4 className="cust-section-title">Select Dimensions (Height)</h4>
           <div className="size-selector-grid">
-            <button
-              type="button"
-              className={`size-btn-option ${selectedSize === '4"' ? 'active' : ''}`}
-              onClick={() => setSelectedSize('4"')}
-            >
-              <div className="size-label">4 Inches</div>
-              <div className="size-price">₹{(product.price_4in || product.price).toFixed(2)}</div>
-            </button>
-
-            <button
-              type="button"
-              className={`size-btn-option ${selectedSize === '6"' ? 'active' : ''}`}
-              onClick={() => setSelectedSize('6"')}
-            >
-              <div className="size-label">6 Inches</div>
-              <div className="size-price">₹{(product.price_6in || product.price * 1.5).toFixed(2)}</div>
-            </button>
-
-            <button
-              type="button"
-              className={`size-btn-option ${selectedSize === '8"' ? 'active' : ''}`}
-              onClick={() => setSelectedSize('8"')}
-            >
-              <div className="size-label">8 Inches</div>
-              <div className="size-price">₹{(product.price_8in || product.price * 2.0).toFixed(2)}</div>
-            </button>
+            {options(product).map(o=><button key={o.size} type="button"
+              className={'size-btn-option '+(selectedSize===o.size?'active':'')}
+              onClick={()=>setSelectedSize(o.size)}>
+              <div className="size-label">{o.size}</div>
+              <div className="size-price">₹{o.price.toFixed(2)}</div>
+            </button>)}
           </div>
         </div>
 

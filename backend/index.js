@@ -1,3 +1,4 @@
+import { limitPerMinute } from './limits.js';
 import 'dotenv/config';
 import express from 'express';
 import cors from 'cors';
@@ -80,7 +81,7 @@ app.get('/api/auth/role', authenticated, route(async (req, res) => {
   res.json({ role: await isAdmin(req.user) ? 'admin' : 'customer' });
 }));
 
-const upload = [express.raw({ type: ['image/jpeg','image/png','image/webp'], limit: '5mb' }),
+const upload = [limitPerMinute(30), express.raw({ type: ['image/jpeg','image/png','image/webp'], limit: '5mb' }),
   route(async (req, res) => {
     requireValid(Buffer.isBuffer(req.body));
     const image = sharp(req.body, { limitInputPixels: 20000000 });
@@ -146,13 +147,19 @@ app.post('/api/orders/verify', authenticated, route(async (req, res) => {
   res.json({ status: 'success' });
 }));
 
-app.post('/api/orders/initiate', authenticated, tester, route(async (req, res) => {
+app.post('/api/orders/initiate', authenticated, tester, limitPerMinute(8), route(async (req, res) => {
   const items = req.body;
   requireValid(Array.isArray(items) && items.length && items.length <= 30 &&
     items.every(i => Number.isSafeInteger(i?.product_id) && i.product_id > 0));
   const { data } = await db.from('products').select('*').in('id', items.map(i => i.product_id)).throwOnError();
   const rows = items.map(i => quote(i, data.find(p => p.id === i.product_id), req.user));
+  rows.sort((a,b)=>a.product_id-b.product_id);
+  const totals = new Map();
   for (const row of rows) {
+    const count = (totals.get(row.product_id) || 0) + row.quantity;
+    totals.set(row.product_id,count);
+    const {stock} = data.find(p=>p.id===row.product_id);
+    requireValid(stock == null || count <= stock,409);
     if (row.custom_photo_url) {
       const result = await photos.exists(row.custom_photo_url);
       requireValid(!result.error && result.data);
@@ -195,8 +202,11 @@ app.post('/api/products', authenticated, admin, route(async (req, res) => {
   res.status(201).json(data);
 }));
 app.put('/api/products/:id', authenticated, admin, route(async (req, res) => {
-  const { data } = await db.from('products').update(productFields(req.body)).eq('id', req.params.id)
-    .select().single().throwOnError();
+  const { revision } = req.body;
+  requireValid(Number.isSafeInteger(revision),409);
+  const { data } = await db.from('products').update({...productFields(req.body),revision:revision+1})
+    .eq('id', req.params.id).eq('revision',revision).select().maybeSingle().throwOnError();
+  requireValid(data,409);
   res.json(data);
 }));
 app.delete('/api/products/:id', authenticated, admin, route(async (req, res) => {
@@ -204,7 +214,7 @@ app.delete('/api/products/:id', authenticated, admin, route(async (req, res) => 
   res.sendStatus(204);
 }));
 app.use((error, req, res, next) => {
-  const status = [400,401,403,404,409,413,502].includes(error.status) ? error.status : 500;
+  const status = error.code === "PT409" ? 409 : [400,401,403,404,409,413,502].includes(error.status) ? error.status : 500;
   console.error(req.method, req.route?.path, status);
   res.status(status).json({ error: 'Request could not be completed' });
 });

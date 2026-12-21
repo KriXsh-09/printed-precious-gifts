@@ -1,3 +1,4 @@
+import { available } from '../lib/pricing';
 import { useEffect, useState } from 'react';
 import { ArrowRight, ArrowUpRight, ChevronLeft, ImagePlus, PackageCheck, Search, Truck, X } from 'lucide-react';
 import type { Product } from '../App';
@@ -47,7 +48,7 @@ export function Shop({products,category,loading}:{products:Product[];category:st
         {items.map(p=><a key={p.id} className="gift-card" href={'#product/'+p.id}>
           <div><ProductImage src={p.image} alt={p.title}/><span className="go"><ArrowUpRight size={19}/></span></div>
           <small>{groups[group(p)]} · {ready(p)?'Ready-made':'Custom'}</small>
-          <h3>{p.title}</h3><p>{!ready(p)&&'From '}{money.format(startingPrice(p))}</p>
+          <h3>{p.title}</h3><p>{!available(p)&&'Unavailable · '}{!ready(p)&&'From '}{money.format(startingPrice(p))}</p>
         </a>)}
       </div>
       {!items.length && <p role="status">{loading?'Loading gifts…':'No matching gifts. Try another category or search.'}</p>}
@@ -94,7 +95,7 @@ export function ProductPage({product:p,choose,loading}:{product?:Product;choose:
         {custom && <><h3>Choose a height</h3><div className="size-options">{options(p).map((o,i)=>
           <button key={o.size} aria-pressed={size===i} onClick={()=>setSize(i)}>{o.size}<small>{money.format(o.price)}</small></button>)}</div>
           <p>Use a clear, well-lit reference photo. JPEG, PNG or WebP, up to 5 MB.</p></>}
-        <button className="primary" onClick={()=>choose(p,variant.size)}>{custom?'Customize with a photo':'Add to cart'} <ArrowRight size={18}/></button>
+        <button className="primary" disabled={!available(p)} onClick={()=>choose(p,variant.size)}>{!available(p)?'Currently unavailable':custom?'Customize with a photo':'Add to cart'} <ArrowRight size={18}/></button>
         <div className="eta"><Truck size={20}/>Estimated delivery in India · {custom?'5–9':'3–5'} business days{!custom?' after dispatch':''}</div>
         <a href="#support/shipping">Shipping and replacement policy</a>
       </div>
