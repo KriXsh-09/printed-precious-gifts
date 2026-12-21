@@ -1,3 +1,4 @@
+import { catalogOnly, previewProducts, previewNotice } from './lib/catalogPreview';
 import type { User } from '@supabase/supabase-js';
 
 interface PaymentResponse {
@@ -92,7 +93,7 @@ function App() {
   const [adminId, setAdminId] = useState<string | null>(null);
   const isAdmin = !!user && adminId === user.id;
   const [cart, setCart] = useState<CartItem[]>([]);
-  const [products, setProducts] = useState<Product[]>([]);
+  const [products, setProducts] = useState<Product[]>(catalogOnly ? previewProducts : []);
   const [reviews, setReviews] = useState<Review[]>([]);
   const [isCartOpen, setIsCartOpen] = useState(false);
   const [isAuthOpen, setIsAuthOpen] = useState(false);
@@ -106,6 +107,7 @@ function App() {
   const [isCheckingOut, setIsCheckingOut] = useState(false);
 
   const handleOpenCustomize = (product: Product) => {
+    if (catalogOnly) return previewNotice();
     if (!user) {
       // User not logged in — save the product and prompt login
       setPendingCustomizeProduct(product);
@@ -220,6 +222,7 @@ function App() {
 
   // Read catalog data without seeding production tables
   useEffect(() => {
+    if (catalogOnly) return;
     supabase.from('products').select('*').order('id').then(({ data, error }) => {
       if (error) alert('Catalog unavailable. Please refresh.');
       else setProducts(data);
@@ -230,6 +233,7 @@ function App() {
 
   // Supabase Auth state listener
   useEffect(() => {
+    if (catalogOnly) return;
     // Check active session
     supabase.auth.getSession().then(({ data: { session } }) => {
       if (session) {
@@ -445,6 +449,7 @@ function App() {
   };
 
   const handleOpenAuth = (tab: 'signin' | 'register') => {
+    if (catalogOnly) return previewNotice();
     setAuthTab(tab);
     setIsAuthOpen(true);
   };

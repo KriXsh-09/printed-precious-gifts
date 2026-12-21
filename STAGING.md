@@ -9,3 +9,7 @@ The Render blueprint defines a static storefront and a free Node API. The servic
 3. Set VITE_API_BASE_URL to the assigned staging API origin and STOREFRONT_ORIGINS to the staging shop origin, without trailing slashes. Set the Supabase site URL to the staging shop origin. Rebuild after changing frontend settings.
 4. Use only a dedicated Razorpay test key pair. Set a unique webhook secret and register the staging API /api/orders/webhook for payment.captured and order.paid in test mode. Never repoint the production webhook. Verify /healthz, the visible staging banner and test-mode checkout. Follow the PHASE1.md verification checklist. Do not submit real photos or fulfillment details.
 5. Confirm pushes to staging update both services and main remains unchanged. Keep any existing production Pages preview builds separate from staging. Revert a bad staging commit on staging only. Reset synthetic data only after confirming the project reference.
+
+## Catalog-only deployment
+
+Until isolated services are ready, set VITE_CATALOG_ONLY=true with no other API or Supabase settings on the static site. This mode bundles synthetic products, disables account access and checkout, omits the payment script and blocks browser connections through CSP. For integrated staging, remove the catalog-only flag when setting all frontend variables in one update and rebuild. Reuse the existing static site rather than creating a duplicate from the blueprint.
