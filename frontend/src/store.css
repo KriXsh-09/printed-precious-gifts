@@ -206,3 +206,85 @@ body>aside{position:relative!important;text-align:center;background:#382520!impo
 .ops .intake summary {font-weight:600}
 .ops .intake input[type=checkbox] {width:22px;height:22px;accent-color:#533426}
 .ops [role=alert] {background:#ffe4cc;padding:14px;border-radius:12px}
+
+/* Customer account and checkout */
+.account-page {max-width:1040px;margin:auto;padding:76px 0 96px;overflow-wrap:anywhere}
+.account-page a,.bag a {color:var(--clay);font-weight:600;font-size:14px;text-decoration:none}
+.account-page h1,.bag h2 {font:normal clamp(36px,5vw,58px)/1.1 var(--serif);letter-spacing:-.045em;margin:18px 0 32px}
+.account-grid {display:grid;grid-template-columns: minmax(240px,1fr) minmax(0,2fr);gap:24px;align-items:start}
+.account-grid aside,.account-grid section {border:1px solid var(--line);border-radius:22px;background:#fffefd;padding:clamp(18px,3vw,32px);margin-bottom:18px}
+.account-grid aside {background:#f5e9df;margin:0;padding:20px}
+.identity,.account-grid aside>a,.account-grid aside>button,.account-grid h2,.verified,.phone-tools {display:flex;align-items:center;gap:12px}
+.identity {padding:6px 0 20px;margin-bottom:8px;border-bottom:1px solid #ddcabe}
+.identity>span {display:grid;place-items:center;flex-shrink:0;width:46px;height:46px;background:#723329;color:white;font:24px var(--serif);border-radius:100%}
+.account-grid p {font-size:14px;color:#68564c;line-height:1.6;margin:6px 0}
+.identity p {font-size:13px;margin:0}
+.account-grid button,.phone-tools button,.bag button:not(.cart-checkout-btn),.auth-choice button {border:0;background:none;cursor:pointer;font:inherit;color:inherit}
+.account-grid aside>a,.account-grid aside>button {width:100%;padding:14px 0;font-size:15px;color:var(--ink);font-weight:500}
+.account-grid aside svg {width:18px}
+.account-grid aside svg:nth-child(2) {margin-left:auto}
+.account-grid h2 {font:normal 26px var(--serif);margin-bottom:22px}
+.account-grid h2 svg {color:var(--clay);width:20px}
+.account-grid summary,.phone-tools button {color:var(--clay);cursor:pointer;font-size:14px}
+.account-grid details {border-top:1px solid var(--line);padding-top:18px;margin-top:20px}
+.contact-form,.address-grid {display:grid;gap:15px;margin-top:14px}
+.contact-form {grid-template-columns:1fr 1fr}
+.address-grid {grid-template-columns:repeat(2,minmax(0,1fr))}
+.address-grid label:not(.half,.pin-field),.contact-form>:not(label),.auth-modal .contact-form>*,.account-grid details .contact-form>* {grid-column:1/-1}
+.address-grid label,.contact-form label {display:grid;gap:7px;font-size:13px;font-weight:600;min-width:0}
+.address-grid input,.contact-form input {background:white;color:var(--ink);border:1px solid #d8cbc1;border-radius:11px;padding:12px;width:100%;min-width:0;line-height:1.3;font-family:inherit;font-size:16px;font-weight:400}
+.address-grid input:read-only {background:#f5efe9}
+.account-grid .account-action,.auth-modal .account-action {justify-self:start;border:none;cursor:pointer;background:var(--ink);color:white;border-radius:24px;padding:13px 20px;font-size:14px;margin:6px 12px 0 0}
+.account-grid form>.account-action,.account-grid section>.account-action {margin-top:16px}
+.account-grid .verified {color:#356147}
+.account-message,.sms-info {padding:12px;border-radius:12px;background:#f6ebde;font-size:14px}
+.account-message {position:sticky;bottom:16px}
+.auth-choice {display:flex;background:#f3eae1;border-radius:14px;padding:4px;margin:14px 0}
+.auth-choice button {flex:1;border-radius:11px;padding:10px;font-size:14px}
+.auth-choice [aria-pressed=true] {background:white;box-shadow:0 1px 4px #44241020}
+.auth-modal {max-height:92dvh;overflow:auto}
+.auth-modal .account-action {width:100%}
+.phone-tools {justify-content:space-between}
+.bag.cart-drawer {max-width:508px;background:#fffdfa;height:100dvh;--gutter:clamp(18px,4vw,30px)}
+.bag>header {padding:26px var(--gutter) 0}
+.bag>header>div,.bag-item>div,.bag-actions>div,.bag footer>div,.bag button,.remember {display:flex;align-items:center;gap:10px}
+.bag h2 {font-size:32px;margin:0}
+.bag>header span {background:#f5e6db;color:#733226;border-radius:20px;font-size:13px;padding:4px 9px}
+.bag button:not(.cart-checkout-btn) {justify-content:center;min-width:34px;min-height:36px}
+.bag .cart-close-btn {margin-left:auto}
+.bag ol {display:flex;gap:6px;list-style:none;margin-top:24px;padding:0}
+.bag li {flex:1;text-align:center;border-bottom:3px solid #ede6df;font-size:13px;color:#73665d;padding:0 0 10px}
+.bag li.done {color:#903b2f;font-weight:600;border-color:var(--clay)}
+.bag form {display:flex;flex-direction:column;flex:1;min-height:0}
+.bag-scroll {flex:1;overflow:auto;overscroll-behavior:contain;padding:8px var(--gutter) 22px;scrollbar-width:thin;scrollbar-color:#c6a592 transparent;outline:none}
+.bag .cart-item-card {padding:20px 0;border-bottom:1px solid #e8ded6;gap:14px}
+.bag-image,.bag .bag-image.tile {width:clamp(78px,23vw,110px);height:clamp(94px,27vw,126px);flex:none;object-fit:cover;border-radius:15px}
+.bag-item {flex:1;min-width:0;overflow-wrap:anywhere}
+.bag-item>div:first-child,.bag-actions,.bag footer>div {justify-content:space-between}
+.bag-item>div:first-child {align-items:start;flex-wrap:wrap;gap:4px}
+.bag-item h3,.bag-item strong {font-size:16px;line-height:1.4}
+.bag-item p,.bag-photo,.bag small {font-size:13px;color:#705d52;margin:5px 0}
+.bag-photo img {width:32px;height:32px;object-fit:cover;border-radius:7px}
+.bag-actions {margin-top:12px}
+.bag-actions>div {border:1px solid #dccfc5;border-radius:22px;font-size:14px}
+.bag button:disabled {opacity:.45;cursor:default}
+.bag-scroll>a {display:inline-block;margin:20px 0}
+.bag footer {border-top:1px solid var(--line);padding:20px var(--gutter) max(22px,env(safe-area-inset-bottom));background:#fff9f3;font-size:14px}
+.bag footer .bag-total {margin:10px 0;font-size:18px;font-weight:600}
+.bag footer .cart-checkout-btn {margin-top:15px;justify-content:center;background:#402820;color:white}
+.bag .remember {font-size:14px;margin:22px 0 6px}
+.remember input {accent-color:var(--clay);width:18px;height:18px}
+.bag .delivery-review {padding:16px;margin-top:12px;font-size:14px}
+.bag .delivery-review button {font-size:14px;color:var(--clay);padding:0;text-decoration:underline}
+.bag-empty {display:grid;place-items:center;gap:16px;padding:20vh 0}
+@media(max-width:760px){
+ .account-page {padding:45px 0}
+ .account-grid,.contact-form {grid-template-columns:minmax(0,1fr)}
+ .account-grid aside {padding:16px 20px}
+ .account-grid aside>a,.account-grid aside>button {padding:10px 0}
+}
+@media(max-height:550px){
+ .bag>header,.bag footer {padding-block:8px}
+ .bag ol,.bag footer .cart-checkout-btn {margin-top:5px}
+ .bag h2 {font-size:23px}
+}

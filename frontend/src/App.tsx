@@ -13,6 +13,7 @@ import { API_BASE, api } from './lib/api';
 import * as Icons from 'lucide-react';
 import {lazy,Suspense} from 'react';
 import { CustomizeModal } from './components/CustomizeModal';
+const Profile=lazy(()=>import('./components/Profile').then(m=>({default:m.Profile})));
 const AdminPanel=lazy(()=>import('./components/AdminPanel').then(m=>({default:m.AdminPanel})));
 const MyOrders=lazy(()=>import('./components/MyOrders').then(m=>({default:m.MyOrders})));
 import { Support } from './components/Support';
@@ -101,6 +102,8 @@ function App() {
       let nextView = 'home';
       if (hash === '#admin') {
         nextView = 'admin';
+      } else if (hash === '#profile') {
+        nextView='profile';
       } else if (hash === '#my-orders') {
         nextView = 'my-orders';
       } else if (hash === '#support' || hash.startsWith('#support/')) {
@@ -401,6 +404,8 @@ function App() {
                 onUpdateProduct={handleUpdateProduct}
                 onDeleteProduct={handleDeleteProduct}
               />
+            ) : currentView==='profile' && user ? (
+              <Profile cartOpen={isCartOpen} key={user.id} user={user} count={cartCount} cart={()=>setIsCartOpen(true)} logout={handleSignOut}/>
             ) : currentView === 'my-orders' && user ? (
               <MyOrders key={user.id+historyVersion} userId={user.id} onPaid={onPaid} />
             ) : currentView === 'support' ? (
@@ -454,7 +459,7 @@ function App() {
             </footer>
 
             {/* Global Drawer and Modals */}
-            <CartDrawer simulate={simulate} key={user?.id+String(isCartOpen)}
+            <CartDrawer user={user} simulate={simulate} key={user?.id+String(isCartOpen)}
               isOpen={isCartOpen}
               onClose={() => setIsCartOpen(false)}
               notice={cartNotice}
@@ -465,7 +470,7 @@ function App() {
               isCheckingOut={isCheckingOut}
             />
 
-            <AuthModal
+            <AuthModal key={String(isAuthOpen)+authTab}
               isOpen={isAuthOpen}
               onClose={() => {
                 setIsAuthOpen(false);

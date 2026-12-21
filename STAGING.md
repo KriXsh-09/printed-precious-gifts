@@ -104,3 +104,24 @@ If a rollback is required, stop staff mutations and revert both deployments
 together. Preserve the database and activity history. The previous API cannot
 handle the new stages or record credits, so keep staff actions paused until
 the Phase 5 API is restored.
+
+## Customer account and delivery
+
+Apply supabase/customer_address.sql before deploying the profile and cart.
+One optional default delivery address belongs to each authenticated user.
+Removing it leaves the original delivery instructions on existing orders.
+Delivery numbers are not login credentials. Existing email users should
+link a phone in My profile before using mobile sign-in.
+
+The Mobile OTP option reads the Supabase project's phone provider status.
+With phone auth disabled, it explains how to continue with email. No
+provider secret belongs in the browser or Git. For an isolated test,
+configure Supabase phone auth with test numbers and fixed six-digit codes,
+using no routable SMS credentials. Remove test numbers before any live use.
+Keep the staging tester role requirement for private uploads and checkout.
+
+Before real SMS, confirm provider pricing and Indian DLT requirements,
+set spending limits and server-side OTP limits, and integrate CAPTCHA
+before enabling it. Check registration, expired codes, resend throttling,
+sign-in, phone linking and recovery on real devices. Never set a shared
+production OTP. The browser suite mocks verification and sends no texts.

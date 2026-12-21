@@ -102,7 +102,7 @@ export const Header: React.FC<HeaderProps> = ({
                       {currentUser.user_metadata.full_name}
                     </p>
                   )}
-                  <p className="profile-email">{currentUser.email}</p>
+                  <p className="profile-email">{currentUser.email||'+'+currentUser.phone}</p>
                   <div className="divider"></div>
                   {isAdmin && (
                     <>
@@ -113,6 +113,7 @@ export const Header: React.FC<HeaderProps> = ({
                       <div className="divider"></div>
                     </>
                   )}
+                  <a href="#profile" className="profile-dropdown-btn" onClick={closeAllMenus}><Icons.User size={16}/>My profile</a>
                   <button className="profile-dropdown-btn" onClick={() => { onOpenCart(); closeAllMenus(); }}>
                     <Icons.ShoppingBag size={16} />
                     <span>My Cart ({cartCount})</span>
@@ -169,6 +170,7 @@ export const Header: React.FC<HeaderProps> = ({
                       Admin Dashboard
                     </a>
                   )}
+                  <a href="#profile" className="mobile-nav-link" onClick={closeAllMenus}>My profile</a>
                   <a href="#my-orders" className="mobile-nav-link" onClick={closeAllMenus}>
                     My Orders
                   </a>
@@ -187,7 +189,7 @@ export const Header: React.FC<HeaderProps> = ({
                       <Icons.User size={20} />
                       <span style={{ fontWeight: 600, fontSize: '1.05rem' }}>{currentUser.user_metadata?.full_name || 'Customer'}</span>
                     </div>
-                    <span style={{ fontSize: '0.8rem', color: '#6b7280', paddingLeft: '28px' }}>{currentUser.email}</span>
+                    <span style={{ fontSize: '0.8rem', color: '#6b7280', paddingLeft: '28px' }}>{currentUser.email||'+'+currentUser.phone}</span>
                   </div>
                   <button className="mobile-action-btn signout-btn" onClick={() => { onSignOut(); closeAllMenus(); }}>
                     <Icons.LogOut size={16} />

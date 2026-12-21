@@ -1,3 +1,6 @@
+import type {User} from "@supabase/supabase-js";
+import {AddressFields} from "./AddressFields";
+import {blank,address,readDelivery,saveDelivery} from "../lib/delivery";
 import { PrivatePhoto } from './PrivatePhoto';
 import { useDialog } from '../lib/useDialog';
 import { ProductImage } from './Store';
@@ -17,6 +20,7 @@ export interface CartItem {
 }
 
 interface CartDrawerProps {
+  user:User|null;
   notice: string;
   simulate: boolean;
   isOpen: boolean;
@@ -31,222 +35,105 @@ interface CartDrawerProps {
 export const CartDrawer: React.FC<CartDrawerProps> = ({
   isOpen,
   onClose,
-  notice, simulate, cartItems,
+  notice, simulate, cartItems,user,
   onUpdateQuantity,
   onRemoveItem,
   onCheckout,
   isCheckingOut,
 }) => {
-  const [shippingName, setShippingName] = React.useState('');
-  const [shippingMobile, setShippingMobile] = React.useState('');
-  const [shippingAddress, setShippingAddress] = React.useState('');
-
-
-  const [pin,setPin] = React.useState('');
-  const [message,setMessage] = React.useState('');
-  const [review,setReview]=React.useState(false);
-  const list=React.useRef<HTMLDivElement>(null);
-  const switchStep=(value:boolean)=>{
-    setReview(value);
-    list.current?.scrollTo(0,0);
-    requestAnimationFrame(()=>list.current?.focus());
-  };
-  const handleCheckoutClick = () => {
-    if (!shippingName.trim()) {
-      setMessage('Please enter your full name for shipping.');
-      return;
+  const [step,move]=React.useState(0);
+  const [delivery,setDelivery]=React.useState(blank(user));
+  const [saved,setSaved]=React.useState(false);
+  const [remember,save]=React.useState(false);
+  const [saving,lock]=React.useState(false);
+  const [message,notify]=React.useState('');
+  const [ready,setReady]=React.useState(false);
+  const owner=user?.id;
+  React.useEffect(()=>{
+    if(!isOpen||!owner)return;
+    let active=true;
+    readDelivery(owner).then(data=>{
+      if(active && data){setDelivery(data);setSaved(true)}
+    }).catch(()=>{if(active)notify('Saved address unavailable. Enter delivery details below.')})
+      .finally(()=>{if(active)setReady(true)});
+    return ()=>{active=false};
+  },[isOpen,owner]);
+  const busy=saving||isCheckingOut;
+  const close=()=>{if(!busy)onClose()};
+  const dialog=useDialog(isOpen,close);
+  const body=React.useRef<HTMLDivElement>(null);
+  if(!isOpen)return null;
+  const money=(n:number)=>new Intl.NumberFormat('en-IN',{style:'currency',currency:'INR'}).format(n);
+  const total=cartItems.reduce((sum,i)=>sum+Math.round(i.price*100)*i.quantity,0)/100;
+  const count=cartItems.reduce((sum,i)=>sum+i.quantity,0);
+  function change(next:number){
+    move(next);body.current?.scrollTo(0,0);body.current?.focus();
+  }
+  async function submit(e:React.FormEvent){
+    e.preventDefault();
+    if(!owner||busy)return;
+    if(step===0)return change(1);
+    if(step===1){
+      if(remember){
+        lock(true);
+        try{await saveDelivery(owner,delivery);setSaved(true);save(false)}
+        catch{notify('Could not save. Uncheck the box to continue without saving.');return}
+        finally{lock(false)}
+      }
+      notify('');change(2);return;
     }
-    if (!/^\+?\d{10,15}$/.test(shippingMobile.trim())) {
-      setMessage('Please enter a valid mobile number (at least 10 digits).');
-      return;
-    }
-    if (!shippingAddress.trim()) {
-      setMessage('Please enter your delivery address.');
-      return;
-    }
-
-    if (!/^[1-9]\d{5}$/.test(pin)) {
-      setMessage('Enter a six-digit Indian PIN code.');
-      return;
-    }
-    setMessage('');
-    if (!review) return switchStep(true);
-    onCheckout({
-      customerName: shippingName.trim(),
-      mobileNumber: shippingMobile.trim(),
-      address: shippingAddress.trim() + ', PIN ' + pin
-    });
-  };
-
-  const subtotal = cartItems.reduce((acc, item) => acc + item.price * item.quantity, 0);
-
-  const dialog = useDialog(isOpen, onClose);
-  if (!isOpen) return null;
-
-  return (
-    <div className="cart-overlay" onClick={onClose}>
-      <div ref={dialog} role="dialog" aria-modal="true" aria-label="Shopping cart" className="cart-drawer" data-lenis-prevent onClick={(e) => e.stopPropagation()}>
-        {/* Drawer Header */}
-        <div className="cart-drawer-header">
-          <h3>{review?'Review order':'Your Cart'} ({cartItems.reduce((acc, item) => acc + item.quantity, 0)})</h3>
-          <button className="cart-close-btn" onClick={onClose} aria-label="Close cart">
-            <Icons.X size={22} />
+    await onCheckout({customerName:delivery.recipient.trim(),mobileNumber:delivery.mobile,address:address(delivery)});
+  }
+  const titles=['Shopping cart','Delivery details','Review order'];
+  return <div className="cart-overlay" onClick={close}>
+    <div ref={dialog} className="cart-drawer bag" role="dialog" aria-modal="true" aria-label={titles[step]} data-lenis-prevent onClick={e=>e.stopPropagation()}>
+      <header>
+        <div>{step>0&&<button disabled={busy} aria-label="Back" onClick={()=>change(step-1)}><Icons.ArrowLeft/></button>}
+          <h2>{titles[step]}</h2>{step===0&&<span>{count}</span>}
+          <button disabled={busy} className="cart-close-btn" onClick={close} aria-label="Close cart"><Icons.X/></button>
+        </div>
+        {!!count&&<ol>{['Cart','Delivery','Review'].map((label,i)=><li key={label} className={step>=i?'done':''} aria-current={step===i?'step':undefined}>{label}</li>)}</ol>}
+      </header>
+      <form onSubmit={submit}>
+        <div className="bag-scroll" ref={body} tabIndex={-1}>
+          {notice&&<p role="status">{notice}</p>}
+          {!count?<div className="bag-empty"><Icons.ShoppingBag size={40}/><h3>Your cart is empty</h3>
+            <a href="#collection" onClick={close}>Explore gifts →</a></div>:step===1?
+            ready?<><AddressFields value={delivery} change={setDelivery}/>
+              <label className="remember"><input type="checkbox" checked={remember} onChange={e=>save(e.target.checked)}/>
+                {saved?'Update my default address':'Save as my default address'}</label>
+              <small>Leave unchecked for a one-time gift delivery.</small></>:<p>Loading delivery details…</p>:<>
+            {step===2&&<section className="delivery-review">
+              <strong>{delivery.recipient} · +91 {delivery.mobile}</strong><p>{address(delivery)}</p>
+              <button type="button" disabled={busy} onClick={()=>change(1)}>Edit delivery</button>
+            </section>}
+            {cartItems.map(i=><article key={i.cartItemId} className="cart-item-card">
+              <ProductImage src={i.image} alt={i.title} className="bag-image"/>
+              <div className="bag-item">
+                <div><h3>{i.title}</h3><strong>{money(i.price*i.quantity)}</strong></div>
+                <p>{i.size==='Standard'?'Ready-made':'Custom · '+i.size}{i.quantity>1?' · '+money(i.price)+' each':''}</p>
+                {i.photoPath&&<div className="bag-photo">{i.customPhotoUrl?<img src={i.customPhotoUrl} alt="Your reference"/>:<PrivatePhoto path={i.photoPath}/>}<span>Reference photo</span></div>}
+                {step===0?<div className="bag-actions">
+                  <div><button type="button" aria-label={'Decrease '+i.title} disabled={i.quantity<=1} onClick={()=>onUpdateQuantity(i.cartItemId,-1)}><Icons.Minus size={14}/></button>
+                    <span>{i.quantity}</span>
+                    <button type="button" aria-label={'Increase '+i.title} disabled={i.quantity>=100} onClick={()=>onUpdateQuantity(i.cartItemId,1)}><Icons.Plus size={14}/></button></div>
+                  <button type="button" aria-label={'Remove '+i.title} onClick={()=>onRemoveItem(i.cartItemId)}><Icons.Trash2 size={17}/></button>
+                </div>:<p>Qty {i.quantity}</p>}
+              </div>
+            </article>)}
+            {step===0&&<a href="#collection" onClick={close}>← Continue shopping</a>}
+          </>}
+        </div>
+        {!!count&&<footer>
+          {message&&<p role="alert">{message}</p>}
+          {step===0&&<div><span>Subtotal · {count} {count===1?'item':'items'}</span><span>{money(total)}</span></div>}
+          <div className="bag-total" aria-live="polite">Order total <strong>{money(total)}</strong></div>
+          {simulate&&<small>Staging simulation · No money will be taken</small>}
+          <button className="cart-checkout-btn" disabled={busy||(step===1&&!ready)}>
+            {busy?'Please wait…':step===0?'Continue to delivery':step===1?'Review order':simulate?'Start simulation':'Continue to payment'} <Icons.ArrowRight size={18}/>
           </button>
-        </div>
-
-        {notice && <p role="status">{notice}</p>}
-        <div className="cart-drawer-content" tabIndex={-1} ref={list}>
-          {cartItems.length === 0 ? (
-            <div className="cart-empty-state">
-              <Icons.ShoppingBag size={48} className="empty-cart-icon" />
-              <h4>Your cart is empty</h4>
-              <p>Explore our beautiful collections to find the perfect customized 3D printed gift.</p>
-              <button className="cart-shop-btn" onClick={onClose}>
-                Start Shopping
-              </button>
-            </div>
-          ) : (
-            <div className="cart-items-list">
-              {review && <section className="delivery-review">
-                <h4>Deliver all items to</h4>
-                <p>{shippingName} · {shippingMobile}</p>
-                <p>{shippingAddress}, PIN {pin}</p>
-                <button disabled={isCheckingOut} onClick={()=>switchStep(false)}>Edit cart or delivery</button>
-              </section>}
-              {cartItems.map((item) => (
-                <div key={item.cartItemId} className="cart-item-card">
-                  <ProductImage src={item.image} alt={item.title} className="cart-item-img" />
-                  <div className="cart-item-info">
-                    <h4 className="cart-item-title">{item.title}</h4>
-
-                    {/* Show size and customization details */}
-                    {item.size && item.size !== 'Standard' && (
-                      <span className="cart-item-size-badge">
-                        <Icons.Ruler size={12} />
-                        Size: {item.size}
-                      </span>
-                    )}
-
-                    {item.photoPath && !item.customPhotoUrl && <PrivatePhoto path={item.photoPath}/>}
-                    {item.customPhotoUrl && (
-                      <div className="cart-item-details-list">
-                        <span className="cart-item-custom-badge">Custom Photo</span>
-                        <ProductImage src={item.customPhotoUrl} alt="Custom print upload" className="cart-item-custom-thumb" />
-                      </div>
-                    )}
-
-                    {!review && <p className="cart-item-price">₹{item.price.toFixed(2)}</p>}
-                    
-                    {review ? <strong>Qty {item.quantity} · ₹{(item.quantity*item.price).toFixed(2)}</strong> : <div className="cart-item-controls">
-                      <div className="quantity-selector">
-                        <button 
-                          className="qty-btn" 
-                          aria-label="Decrease quantity" onClick={() => onUpdateQuantity(item.cartItemId, -1)}
-                          disabled={item.quantity <= 1}
-                        >
-                          <Icons.Minus size={12} />
-                        </button>
-                        <span className="qty-val">{item.quantity}</span>
-                        <button 
-                          className="qty-btn" 
-                          aria-label="Increase quantity" disabled={item.quantity>=100} onClick={() => onUpdateQuantity(item.cartItemId, 1)}
-                        >
-                          <Icons.Plus size={12} />
-                        </button>
-                      </div>
-                      <button 
-                        className="item-remove-btn" 
-                        onClick={() => onRemoveItem(item.cartItemId)}
-                        aria-label="Remove item"
-                      >
-                        <Icons.Trash2 size={16} />
-                      </button>
-                    </div>}
-                  </div>
-                </div>
-              ))}
-              {!review &&
-              <div className="cart-shipping-form" style={{ marginTop: '24px', padding: '16px', backgroundColor: 'rgba(0,0,0,0.02)', borderRadius: '16px', border: '1px solid rgba(0,0,0,0.05)' }}>
-                <h4 style={{ fontSize: '0.95rem', fontWeight: 700, marginBottom: '12px', display: 'flex', alignItems: 'center', gap: '6px', color: 'var(--text-dark)' }}>
-                  <Icons.MapPin size={16} />
-                  <span>Delivery Address</span>
-                </h4>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-                  <div className="form-group" style={{ gap: '2px' }}>
-                    <label htmlFor="cart-ship-name" style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-dark)' }}>Full Name *</label>
-                    <input
-                      id="cart-ship-name" maxLength={120} autoComplete="name"
-                      type="text"
-                      placeholder="e.g. Rahul Sharma"
-                      value={shippingName}
-                      onChange={(e) => setShippingName(e.target.value)}
-                      style={{ padding: '8px 10px', borderRadius: '8px', border: '1px solid #d1d5db', fontSize: '0.85rem', width: '100%', outline: 'none' }}
-                    />
-                  </div>
-                  <div className="form-group" style={{ gap: '2px' }}>
-                    <label htmlFor="cart-ship-mobile" style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-dark)' }}>Mobile Number *</label>
-                    <input
-                      id="cart-ship-mobile" autoComplete="tel"
-                      type="tel"
-                      placeholder="e.g. 9876543210"
-                      value={shippingMobile}
-                      onChange={(e) => setShippingMobile(e.target.value)}
-                      style={{ padding: '8px 10px', borderRadius: '8px', border: '1px solid #d1d5db', fontSize: '0.85rem', width: '100%', outline: 'none' }}
-                    />
-                  </div>
-                  <div className="form-group" style={{ gap: '2px' }}>
-                    <label htmlFor="cart-ship-address" style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-dark)' }}>Shipping Address *</label>
-                    <textarea
-                      id="cart-ship-address" maxLength={588} autoComplete="street-address"
-                      rows={2}
-                      placeholder="House, street, city and state"
-                      value={shippingAddress}
-                      onChange={(e) => setShippingAddress(e.target.value)}
-                      style={{ padding: '8px 10px', borderRadius: '8px', border: '1px solid #d1d5db', fontSize: '0.85rem', width: '100%', fontFamily: 'inherit', resize: 'vertical', outline: 'none' }}
-                    />
-                  </div>
-                  <label className="pin-field">PIN code *
-                    <input inputMode="numeric" maxLength={6} autoComplete="postal-code" value={pin}
-                      onChange={e=>setPin(e.target.value.replace(/[^0-9]/g,''))} placeholder="Six digits" />
-                  </label>
-                </div>
-              </div>}
-            </div>
-          )}
-        </div>
-
-        {/* Drawer Footer */}
-        {cartItems.length > 0 && (
-          <div className="cart-drawer-footer">
-            {review && simulate && <small>Staging simulation · No money will be taken</small>}
-            {message && <p role="alert">{message}</p>}
-            <div className="cart-summary-row">
-              <span>{review?'Order total':'Subtotal'}</span>
-              <span className="cart-subtotal-val">₹{subtotal.toFixed(2)}</span>
-            </div>
-            <p className="cart-tax-notice" style={{ fontStyle: 'italic', marginBottom: '10px' }}>
-              {cartItems.some(i=>i.size!=='Standard') ? 'Custom orders · Allow 5–9 business days in India.' : 'Vault · Allow 3–5 business days after dispatch.'}
-            </p>
-            <button 
-              className="cart-checkout-btn" 
-              onClick={handleCheckoutClick}
-              disabled={isCheckingOut}
-            >
-              {isCheckingOut ? (
-                <>
-                  <Icons.Loader size={16} className="spinner" />
-                  <span>Placing Order...</span>
-                </>
-              ) : (
-                <>
-                  <span>{!review?'Review order':simulate?'Start simulation':'Continue to payment'} • ₹{subtotal.toFixed(2)}</span>
-                  <Icons.ArrowRight size={16} />
-                </>
-              )}
-            </button>
-          </div>
-        )}
-      </div>
+        </footer>}
+      </form>
     </div>
-  );
+  </div>
 };

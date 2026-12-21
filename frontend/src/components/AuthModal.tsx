@@ -1,3 +1,4 @@
+import {PhoneAuth} from './PhoneAuth';
 import { useDialog } from '../lib/useDialog';
 import type { User } from '@supabase/supabase-js';
 import React, { useState } from 'react';
@@ -18,6 +19,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   onAuthSuccess,
 }) => {
   const [tab, setTab] = useState<'signin' | 'register'>(initialTab);
+  const [phone,showPhone]=useState(false);
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -139,6 +141,11 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 
 
 
+        <div className="auth-choice">
+          <button aria-pressed={!phone} onClick={()=>showPhone(false)}>Email</button>
+          <button aria-pressed={phone} onClick={()=>showPhone(true)}>Mobile OTP</button>
+        </div>
+        {phone?<PhoneAuth key={tab} mode={tab} done={u=>{onAuthSuccess(u);onClose()}}/>:<>
         {errorMsg && (
           <div className="auth-message error">
             <Icons.AlertCircle size={16} />
@@ -229,6 +236,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
             </>
           )}
         </p>
+        </>}
       </div>
     </div>
   );

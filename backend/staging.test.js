@@ -4,10 +4,10 @@ import assert from 'node:assert/strict';
 const db = new PGlite();
 await db.exec(`create role anon; create role authenticated; create role service_role bypassrls;
 create schema auth; create schema storage; create table auth.users(id uuid primary key);
-create function auth.uid() returns uuid language sql as $$ select null::uuid $$;
+create function auth.uid() returns uuid language sql as $$ select current_setting('app.uid',true)::uuid $$;
 create table storage.buckets(id text primary key,name text,public boolean);
 create table storage.objects(bucket_id text); alter table storage.objects enable row level security;`);
-for (const file of ['staging','phase1','phase2_samples','phase2_samples','phase3','phase4','phase5','phase6']) {
+for (const file of ['staging','phase1','phase2_samples','phase2_samples','phase3','phase4','phase5','phase6','customer_address']) {
   await db.exec(fs.readFileSync(new URL('../supabase/' + file + '.sql', import.meta.url),'utf8'));
 }
 await db.exec('set role anon');
@@ -101,4 +101,18 @@ await assert.rejects(recovered.exec('select * from order_events'),e=>e.code==='4
 await recovered.exec('set role service_role');
 await assert.rejects(recovered.exec(next),e=>e.code==='PT503');
 console.log('Synthetic recovery verified',backup.size,'bytes',Math.round(performance.now()-start),'ms');
+await recovered.exec(`reset role;
+  grant usage on schema auth to authenticated;
+  insert into auth.users values('00000000-0000-0000-0000-000000000002');
+  set role authenticated;
+  set app.uid='${staff}';
+  insert into delivery_defaults(user_id,recipient,mobile,street,area,city,region,pin)
+  values('${staff}','Test','9000000000','Test street','Area','Mumbai','MH','400001');
+`);
+assert.equal((await recovered.query('select * from delivery_defaults')).rows.length,1);
+await recovered.exec("set app.uid='00000000-0000-0000-0000-000000000002'");
+assert.equal((await recovered.query('select * from delivery_defaults')).rows.length,0);
+assert.equal((await recovered.query('delete from delivery_defaults returning user_id')).rows.length,0);
+await assert.rejects(recovered.exec(`insert into delivery_defaults(user_id,recipient,mobile,street,area,city,region,pin)
+  values('${staff}','Other','9000000000','Test','Test','Test','MH','400001')`),e=>e.code==='42501');
 await recovered.close();

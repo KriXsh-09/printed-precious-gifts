@@ -33,6 +33,10 @@ saved = []
 ref = "sim_" + "a" * 32
 
 
+defaults = []
+requests = []
+
+
 def intercept(route):
     r = route.request
     u = urlsplit(r.url)
@@ -49,6 +53,20 @@ def intercept(route):
     def out(data):
         return route.fulfill(json=data, headers=h)
 
+    if u.path == "/auth/v1/settings":
+        return out({"external": {"phone": True}})
+    if u.path == "/auth/v1/otp":
+        requests.append(r.post_data_json)
+        return out({})
+    if u.path == "/auth/v1/verify":
+        assert (
+            r.post_data_json["type"] == "sms" and r.post_data_json["token"] == "123456"
+        )
+        return out(dict(auth, expires_in=3600, token_type="bearer"))
+    if u.path == "/rest/v1/delivery_defaults":
+        if r.method == "POST":
+            defaults[:] = [r.post_data_json]
+        return out(defaults)
     if u.path == "/rest/v1/orders":
         return out(saved)
     if u.path == "/api/photos/abc.jpg":
@@ -181,7 +199,14 @@ with sync_playwright() as p:
     t.locator("#cust-photo-upload").set_input_files("frontend/public/sample.png")
     t.locator(".cust-preview-image").wait_for()
     t.locator(".customize-modal button").last.click()
+    t.locator(".cart-drawer").wait_for()
+    shot("Cart")
+    t.locator(".cart-checkout-btn").click()
     t.locator("#cart-ship-name").fill("Test Buyer")
+    t.get_by_label("Area or locality").fill("Fort")
+    t.get_by_label("City", exact=True).fill("Mumbai")
+    t.get_by_label("State or UT").fill("Maharashtra")
+    t.locator(".remember input").check()
     t.locator("#cart-ship-mobile").fill("9999999999")
     t.locator("#cart-ship-address").fill("Old street")
     t.locator(".pin-field input").fill("400001")
@@ -189,7 +214,8 @@ with sync_playwright() as p:
     t.locator(".delivery-review button").click()
     t.locator("#cart-ship-address").fill("Corrected street, Mumbai")
     t.locator(".cart-checkout-btn").click()
-    shot("P4-review")
+    assert defaults[0]["street"] == "Old street"
+    shot("Review")
     t.locator(".cart-checkout-btn").click()
     t.locator(".receipt").wait_for()
     assert len(saved) == 2 and saved[0]["selected_size"] == '10.5"'
@@ -203,6 +229,13 @@ with sync_playwright() as p:
     t.set_viewport_size({"width": 1280, "height": 900})
     shot("P4-desktop")
     assert t.locator(".receipt-line").count() == 2
+    go("#profile")
+    t.get_by_text("Edit address").wait_for()
+    assert "Old street" in t.locator(".account-page").inner_text()
+    shot("Profile")
+    t.get_by_text("Shopping cart (0)", exact=True).click()
+    t.locator(".bag-empty").wait_for()
+    t.keyboard.press("Escape")
     go("#admin")
     t.locator(".intake summary").click()
     t.locator("input[name=units]").fill("12")
@@ -210,6 +243,25 @@ with sync_playwright() as p:
     t.locator(".intake button").click()
     t.get_by_text("Checkout settings saved.").wait_for()
     assert controls["paused"] and controls["daily_units"] == 12
+    for register in [True, False]:
+        page = b.new_page(viewport={"width": 390, "height": 844})
+        page.route("**/*", intercept)
+        page.on("pageerror", lambda e: errors.append(str(e)))
+        page.goto(f"http://127.0.0.1:{server.server_port}/")
+        page.get_by_label("Profile", exact=True).click()
+        if register:
+            page.get_by_role("button", name="Register", exact=True).click()
+        page.get_by_text("Mobile OTP").click()
+        if register:
+            page.get_by_label("Full name", exact=True).fill("Test User")
+        page.get_by_label("Indian mobile number", exact=False).fill("9999999999")
+        page.get_by_text("Send OTP").click()
+        page.get_by_label("Verification code").fill("123456")
+        assert requests[-1]["create_user"] == register
+        assert requests[-1]["phone"] == "+919999999999"
+        page.get_by_text("Verify code").click()
+        page.locator(".cart-icon-btn").first.wait_for()
+        page.close()
     assert not errors, errors
     print("PASS")
     b.close()
