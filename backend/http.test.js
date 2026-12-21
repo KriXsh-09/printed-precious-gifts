@@ -33,7 +33,8 @@ test('API rejects untrusted writes and does not mutate on verification failure',
   };
   await request('orders', {}, 404);
   await request('orders/initiate', [], 401, false);
-  await request('orders/initiate', [], 400);
+  await request('orders/initiate', [], 403);
+  await request('photos', {}, 403);
   await request('products', {}, 403);
   await request('orders/webhook', {}, 400);
   const payload = { razorpay_order_id: 'order_1', razorpay_payment_id: 'pay_1', razorpay_signature: 'invalid' };

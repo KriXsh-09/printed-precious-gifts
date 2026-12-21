@@ -1,5 +1,5 @@
 // A new staging service can verify connectivity before secrets are provisioned.
-// The full API still requires every secret and validates test mode on startup.
+// The application API requires a server key. Payments stay locked until configured.
 import express from 'express';
 import cors from 'cors';
 import { createClient } from '@supabase/supabase-js';
@@ -11,8 +11,7 @@ if (!/^[a-z0-9]{20}$/.test(ref || '') || ref === 'nealakkkimmolutfdjiy' ||
     (env.RAZORPAY_KEY_ID && !env.RAZORPAY_KEY_ID.startsWith('rzp_test_'))) {
   throw Error('Staging project or payment mode mismatch');
 }
-if (['SUPABASE_SERVICE_ROLE_KEY','RAZORPAY_KEY_ID','RAZORPAY_KEY_SECRET','RAZORPAY_WEBHOOK_SECRET']
-  .every(key => env[key]?.trim())) {
+if (env.SUPABASE_SERVICE_ROLE_KEY?.trim()) {
   await import('./index.js');
 } else {
   const db = createClient(env.SUPABASE_URL, env.SUPABASE_PUBLISHABLE_KEY, {

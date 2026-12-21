@@ -344,7 +344,21 @@ function App() {
       return;
     }
 
+    setIsCheckingOut(true);
+    try {
+      const health = await fetch(API_BASE + '/healthz', { cache: 'no-store' });
+      if (!health.ok || (await health.json()).payments !== 'test') {
+        setIsCheckingOut(false);
+        alert('Test payments are disabled. Your cart is saved for this session.');
+        return;
+      }
+    } catch {
+      setIsCheckingOut(false);
+      alert('Staging API unavailable. Please retry in a moment.');
+      return;
+    }
     if (!window.Razorpay) {
+      setIsCheckingOut(false);
       alert('Razorpay payment gateway script is not loaded yet. Please check your internet connection or try again.');
       return;
     }

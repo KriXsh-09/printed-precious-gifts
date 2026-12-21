@@ -17,19 +17,21 @@ if (process.env.NODE_TEST_CONTEXT === undefined) {
   const ref = setting("STAGING_PROJECT_REF");
   if (!/^[a-z0-9]{20}$/.test(ref) || ref === "nealakkkimmolutfdjiy" ||
       setting("SUPABASE_URL") !== "https://" + ref + ".supabase.co" ||
-      !setting("RAZORPAY_KEY_ID").startsWith("rzp_test_")) throw Error("Staging requires isolated resources and test keys");
+      (process.env.RAZORPAY_KEY_ID && !setting("RAZORPAY_KEY_ID").startsWith("rzp_test_"))) throw Error("Staging requires isolated resources and test keys");
 }
 const db = createClient(setting('SUPABASE_URL'), setting('SUPABASE_SERVICE_ROLE_KEY'), {
   auth: { persistSession: false, autoRefreshToken: false }
 });
-const key_id = setting('RAZORPAY_KEY_ID');
-const key_secret = setting('RAZORPAY_KEY_SECRET');
-const webhookSecret = setting('RAZORPAY_WEBHOOK_SECRET');
-const gateway = new Razorpay({ key_id, key_secret });
+const paymentsReady = ['RAZORPAY_KEY_ID', 'RAZORPAY_KEY_SECRET', 'RAZORPAY_WEBHOOK_SECRET']
+  .every(name => process.env[name]?.trim());
+const key_id = paymentsReady && setting('RAZORPAY_KEY_ID');
+const key_secret = paymentsReady && setting('RAZORPAY_KEY_SECRET');
+const webhookSecret = paymentsReady && setting('RAZORPAY_WEBHOOK_SECRET');
+const gateway = paymentsReady ? new Razorpay({ key_id, key_secret }) : null;
 const photos = db.storage.from('private-customizations');
 const app = express();
 app.disable('x-powered-by');
-app.get("/healthz", (_req, res) => res.json({ environment: "staging", payments: "test" }));
+app.get("/healthz", (_req, res) => res.json({ environment: "staging", mode: "accounts", payments: paymentsReady ? "test" : "disabled" }));
 app.use(cors({ origin: setting('STOREFRONT_ORIGINS').split(',').map(s => s.trim()) }));
 app.use((req, res, next) => {
   res.set('Cache-Control', 'no-store');
@@ -98,7 +100,12 @@ const upload = [express.raw({ type: ['image/jpeg','image/png','image/webp'], lim
     if (error) throw error;
     res.status(201).json({ path });
   })];
-app.post('/api/photos', authenticated, ...upload);
+const tester = route(async (req, res, next) => {
+  const { data } = await db.from('user_roles').select('role').eq('user_id', req.user.id).maybeSingle().throwOnError();
+  requireValid(['admin', 'customer'].includes(data?.role), 403);
+  next();
+});
+app.post('/api/photos', authenticated, tester, ...upload);
 app.post('/api/products/image', authenticated, admin, ...upload);
 
 async function settle(orderId, paymentId, owner) {
@@ -117,6 +124,10 @@ async function settle(orderId, paymentId, owner) {
   requireValid(data.length === rows.length, 409);
 }
 
+if (!paymentsReady) {
+  app.use(['/api/orders/initiate', '/api/orders/verify', '/api/orders/webhook'], (_req, res) =>
+    res.status(503).json({ error: 'Test payments are disabled' }));
+}
 app.post('/api/orders/webhook', express.raw({ type: 'application/json' }), route(async (req, res) => {
   requireValid(Buffer.isBuffer(req.body));
   verifySignature(req.body, req.get('x-razorpay-signature'), webhookSecret);
@@ -135,7 +146,7 @@ app.post('/api/orders/verify', authenticated, route(async (req, res) => {
   res.json({ status: 'success' });
 }));
 
-app.post('/api/orders/initiate', authenticated, route(async (req, res) => {
+app.post('/api/orders/initiate', authenticated, tester, route(async (req, res) => {
   const items = req.body;
   requireValid(Array.isArray(items) && items.length && items.length <= 30 &&
     items.every(i => Number.isSafeInteger(i?.product_id) && i.product_id > 0));
