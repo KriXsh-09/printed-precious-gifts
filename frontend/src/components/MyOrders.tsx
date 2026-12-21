@@ -53,6 +53,16 @@ function Receipt({rows,reload,now}:{now:number;rows:Line[];reload:()=>void}) {
         reload();
         return;
       }
+      if(!simulated && !window.Razorpay) {
+        await new Promise<void>((resolve,reject)=>{
+          const script=document.createElement('script');
+          script.src='https://checkout.razorpay.com/v1/checkout.js';
+          const timer=setTimeout(()=>{script.remove();reject(Error())},12000);
+          script.onload=()=>{clearTimeout(timer);resolve()};
+          script.onerror=()=>{clearTimeout(timer);script.remove();reject(Error())};
+          document.head.append(script);
+        });
+      }
       if(!window.Razorpay || simulated) throw Error();
       const checkout=new window.Razorpay({
         key:result.key_id,order_id:ref,amount:result.amount,currency:'INR',name:'Giftworld',

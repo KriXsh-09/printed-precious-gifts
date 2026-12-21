@@ -7,7 +7,7 @@ create schema auth; create schema storage; create table auth.users(id uuid prima
 create function auth.uid() returns uuid language sql as $$ select null::uuid $$;
 create table storage.buckets(id text primary key,name text,public boolean);
 create table storage.objects(bucket_id text); alter table storage.objects enable row level security;`);
-for (const file of ['staging','phase1','phase2_samples','phase2_samples','phase3','phase4','phase5']) {
+for (const file of ['staging','phase1','phase2_samples','phase2_samples','phase3','phase4','phase5','phase6']) {
   await db.exec(fs.readFileSync(new URL('../supabase/' + file + '.sql', import.meta.url),'utf8'));
 }
 await db.exec('set role anon');
@@ -74,4 +74,31 @@ assert.deepEqual([+report.gross,+report.refunds,+report.net],[2100,820.25,1279.7
 await db.exec('set role authenticated');
 for(const sql of [act(0,9,'refund',5),'select * from order_events','select * from daily_finance(current_date)'])
   await assert.rejects(db.exec(sql),e=>e.code==='42501');
+await assert.rejects(db.exec('select * from intake'),e=>e.code==='42501');
+await db.exec('set role service_role; update intake set daily_units=3');
+const next=insert.replace('order_1','order_6');
+await db.exec(next);
+await conflict(next);
+await db.exec('update intake set paused=true,daily_units=1');
+await assert.rejects(db.exec(next),e=>e.code==='PT503');
+await db.exec(paid+"'order_6'");
+assert.equal(await stock(),1);
+await db.exec('reset role');
+const snapshot=async engine=>(await engine.query(`select
+  (select json_agg(o order by id) from orders o) orders,
+  (select json_agg(e order by id) from order_events e) events,
+  (select json_agg(p order by id) from products p) catalog,
+  (select json_agg(i) from intake i) controls,
+  (select json_agg(r) from user_roles r) roles`)).rows;
+const before=await snapshot(db);
+const backup=await db.dumpDataDir();
 await db.close();
+const start=performance.now();
+const recovered=new PGlite({loadDataDir:backup});
+assert.deepEqual(await snapshot(recovered),before);
+await recovered.exec('set role authenticated');
+await assert.rejects(recovered.exec('select * from order_events'),e=>e.code==='42501');
+await recovered.exec('set role service_role');
+await assert.rejects(recovered.exec(next),e=>e.code==='PT503');
+console.log('Synthetic recovery verified',backup.size,'bytes',Math.round(performance.now()-start),'ms');
+await recovered.close();

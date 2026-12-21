@@ -202,3 +202,7 @@ body>aside{position:relative!important;text-align:center;background:#382520!impo
   .job {padding:12px}
   .job summary:after {margin-left:auto}
 }
+.ops .intake {border:1px solid #dacbbf;padding:16px;border-radius:16px;background:#fffaf5}
+.ops .intake summary {font-weight:600}
+.ops .intake input[type=checkbox] {width:22px;height:22px;accent-color:#533426}
+.ops [role=alert] {background:#ffe4cc;padding:14px;border-radius:12px}

@@ -11,9 +11,10 @@ import { AuthModal } from './components/AuthModal';
 import { supabase } from './lib/supabase';
 import { API_BASE, api } from './lib/api';
 import * as Icons from 'lucide-react';
-import { AdminPanel } from './components/AdminPanel';
+import {lazy,Suspense} from 'react';
 import { CustomizeModal } from './components/CustomizeModal';
-import { MyOrders } from './components/MyOrders';
+const AdminPanel=lazy(()=>import('./components/AdminPanel').then(m=>({default:m.AdminPanel})));
+const MyOrders=lazy(()=>import('./components/MyOrders').then(m=>({default:m.MyOrders})));
 import { Support } from './components/Support';
 import { Reviews } from './components/Reviews';
 import type { Review } from './components/Reviews';
@@ -392,7 +393,7 @@ function App() {
               isAdminUser={isAdmin}
             />
 
-            {/* Dynamic View rendering */}
+            <Suspense fallback={<p role="status">Loading page…</p>}>
             {currentView === 'admin' && isAdmin && user ? (
               <AdminPanel
                 products={products}
@@ -421,7 +422,7 @@ function App() {
               </>
             )}
 
-            {/* Elegant Footer */}
+            </Suspense>
             <footer className="footer-container">
               <div className="footer-content">
                 <div className="footer-brand">

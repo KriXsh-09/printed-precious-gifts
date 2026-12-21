@@ -31,6 +31,7 @@ test('API rejects untrusted writes and does not mutate on verification failure',
     });
     assert.equal(res.status, expected, path);
   };
+  for(const method of ['GET','PUT'])assert.equal((await fetch('http://127.0.0.1:'+server.address().port+'/api/intake',{method,headers:{Authorization:'Bearer user1'}})).status,403);
   await request('orders', {}, 404);
   await request('orders/00000000-0000-0000-0000-000000000001/actions', {action:'refund'},403);
   await request('orders/order_1/check', {}, 404);

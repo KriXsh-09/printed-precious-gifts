@@ -224,6 +224,20 @@ app.get('/api/orders', authenticated, admin, route(async (req, res) => {
   }
   res.json(rows.map(({razorpay_signature,...order})=>order));
 }));
+app.get('/api/intake',authenticated,admin,route(async(req,res)=>{
+  const {data}=await db.from('intake').select('paused,daily_units,revision').eq('id',true).single().throwOnError();
+  res.json(data);
+}));
+app.put('/api/intake',authenticated,admin,limitPerMinute(15),route(async(req,res)=>{
+  const {paused,daily_units,revision}=req.body||{};
+  requireValid(typeof paused==='boolean' && Number.isSafeInteger(revision) &&
+    (daily_units===null || Number.isInteger(daily_units) && daily_units>=1 && daily_units<=100000));
+  const {data}=await db.from('intake').update({paused,daily_units,revision:revision+1,
+    changed_by:req.user.id,changed_at:new Date().toISOString()}).eq('id',true).eq('revision',revision)
+    .select('paused,daily_units,revision').maybeSingle().throwOnError();
+  requireValid(data,409);
+  res.json(data);
+}));
 app.get('/api/finance/:day',authenticated,admin,route(async(req,res)=>{
   const day=req.params.day;
   requireValid(/^\d{4}-\d{2}-\d{2}$/.test(day) && Number.isFinite(Date.parse(day)));
@@ -276,6 +290,7 @@ app.delete('/api/products/:id', authenticated, admin, route(async (req, res) => 
   res.sendStatus(204);
 }));
 app.use((error, req, res, next) => {
+  if(error.code==='PT503') return res.status(503).json({error:'paused'});
   const status = error.code==='PT400' ? 400 : error.code==='PT403' ? 403 : error.code==='PT423' ? 423 : error.code === "PT409" ? 409 : [400,401,403,404,409,413,502,503].includes(error.status) ? error.status : 500;
   console.error(req.method, req.route?.path, status);
   res.status(status).json({ error: 'Request could not be completed' });

@@ -10,7 +10,8 @@ export async function api(path: string, options: RequestInit = {}) {
   if (path==="orders/initiate" || path==="simulation") {
     if(response.status===423) throw new Error("active");
     if(response.status===409) throw new Error("Price or availability changed. Refresh and review your cart.");
-    if(response.status===503) throw new Error("Test payments are disabled. Your cart is saved.");
+    if(response.status===503) throw new Error((await response.json()).error==='paused'?
+      'New orders are temporarily paused. Your cart is saved.':'Test payments are disabled. Your cart is saved.');
   }
   if (!response.ok) throw new Error(response.status === 429 ? "Too many requests. Please wait one minute." : 'Request failed. Please refresh and try again.');
   return response;

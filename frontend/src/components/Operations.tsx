@@ -142,6 +142,10 @@ export function Operations({download}:{download:Download}){
         .join(' ').toLowerCase().includes(query.trim().toLowerCase());
   }).sort((a,b)=>(a.due_date||'9999').localeCompare(b.due_date||'9999')||a.created_at.localeCompare(b.created_at));
   return <section className="ops">
+    <Intake/>
+    {orders?.some(r=>stage(r)==='Payment review')&&<p role="alert">Payment review required. Hold affected jobs until reconciled.</p>}
+    {orders?.some(r=>r.due_date && r.due_date<today() && !['delivered','shipped','cancelled'].includes(r.status))&&
+      <p role="alert">Dispatch overdue. Check the earliest due dates in Active.</p>}
     <div className="ops-tools"><h2>Daily totals</h2><label>Staging · India time<input type="date" value={day} onChange={e=>date(e.target.value)}/></label></div>
     {day&&<Finance key={day+version} day={day}/>}
     <div className="ops-tools"><h2>Work queue · {matches.length}</h2>
@@ -152,4 +156,37 @@ export function Operations({download}:{download:Download}){
     {error?<p role="alert">{error}</p>:!orders?<p>Loading orders…</p>:!matches.length?<p>No matching items. Select All to include completed orders.</p>:
       matches.map(r=><Job key={r.id+r.ops_version} row={r} download={download} refresh={()=>bump(v=>v+1)}/>)}
   </section>;
+}
+
+type Control={paused:boolean;daily_units:number|null;revision:number};
+function Intake(){
+  const [config,set]=useState<Control>();
+  const [message,notify]=useState('');
+  const [busy,lock]=useState(false);
+  useEffect(()=>{
+    api('intake').then(r=>r.json()).then(set).catch(()=>notify('Checkout controls unavailable. Refresh orders.'));
+  },[]);
+  return <details className="intake">
+    <summary>Checkout controls · {config?config.paused?'Paused':'Open':'Checking…'} · {config?.daily_units?config.daily_units+' custom units per day':'No daily custom limit'}</summary>
+    {config&&<form key={config.revision} className="ops-tools" onSubmit={async e=>{
+      e.preventDefault();
+      const data=new FormData(e.currentTarget);
+      const daily_units=data.get('units')?Number(data.get('units')):null;
+      const paused=data.has('paused');
+      if(!confirm((paused?'Pause':'Allow')+' new checkouts with '+(daily_units===null?'no daily limit':daily_units+' custom units per day')+'?'))return;
+      lock(true);
+      try{
+        set(await (await api('intake',{method:'PUT',headers:{'Content-Type':'application/json'},
+          body:JSON.stringify({paused,daily_units,revision:config.revision})})).json());
+        notify('Checkout settings saved.');
+      }catch{notify('Save unconfirmed. Refresh orders before retrying.')}
+      finally{lock(false)}
+    }}>
+      <label>Custom units per day · IST<input name="units" type="number" min="1" max="100000" defaultValue={config.daily_units??''} placeholder="Blank for unlimited"/></label>
+      <label>Pause new checkouts<input name="paused" type="checkbox" defaultChecked={config.paused}/></label>
+      <button disabled={busy}>Save controls</button>
+      <p>Pausing includes Vault. Existing checkout references can still settle.</p>
+    </form>}
+    <p role="status">{message}</p>
+  </details>;
 }
