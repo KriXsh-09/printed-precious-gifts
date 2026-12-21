@@ -1,7 +1,8 @@
 const { STAGING_PROJECT_REF: ref, VITE_SUPABASE_URL: url, VITE_API_BASE_URL: api,
   VITE_SUPABASE_ANON_KEY: key } = process.env;
 if (process.env.VITE_CATALOG_ONLY === "true") {
-  if (ref || url || api || key) throw Error("Catalog preview cannot use connected service settings");
+  if (api && !/^https:\/\/giftworld-staging-api[a-z0-9-]*\.onrender\.com$/.test(api)) throw Error('Invalid catalog API');
+  if (ref || url || key) throw Error("Catalog preview cannot use connected service settings");
   process.exit(0);
 }
 if (!/^[a-z0-9]{20}$/.test(ref || '') || ref === 'nealakkkimmolutfdjiy' ||

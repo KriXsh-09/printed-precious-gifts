@@ -5,7 +5,7 @@ services:
     branch: staging
     plan: free
     buildCommand: cd backend && npm ci --include=dev && npm test && npm prune --omit=dev
-    startCommand: cd backend && npm start
+    startCommand: cd backend && node staging.js
     healthCheckPath: /healthz
     envVars:
       - key: NODE_VERSION
@@ -13,6 +13,8 @@ services:
       - key: STAGING_PROJECT_REF
         sync: false
       - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_PUBLISHABLE_KEY
         sync: false
       - key: SUPABASE_SERVICE_ROLE_KEY
         sync: false

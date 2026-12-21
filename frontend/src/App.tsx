@@ -222,7 +222,19 @@ function App() {
 
   // Read catalog data without seeding production tables
   useEffect(() => {
-    if (catalogOnly) return;
+    if (catalogOnly) {
+      const api = import.meta.env.VITE_API_BASE_URL;
+      if (!api) return;
+      const controller = new AbortController();
+      fetch(api + '/api/catalog', { signal: controller.signal })
+        .then(res => {
+          if (!res.ok) throw Error('Catalog offline');
+          return res.json();
+        })
+        .then(rows => setProducts(rows))
+        .catch(() => { if (!controller.signal.aborted) console.warn('Showing local samples'); });
+      return () => controller.abort();
+    }
     supabase.from('products').select('*').order('id').then(({ data, error }) => {
       if (error) alert('Catalog unavailable. Please refresh.');
       else setProducts(data);

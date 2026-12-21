@@ -7,7 +7,7 @@ export default defineConfig({
     if (process.env.VITE_CATALOG_ONLY !== 'true') return html;
     return html.replace('<script src="https://checkout.razorpay.com/v1/checkout.js"></script>', '')
       .replace('STAGING · Test data only', 'STAGING · Catalog only')
-      .replace('<head>', '<head><meta http-equiv="Content-Security-Policy" content="connect-src &apos;none&apos;">');
+      .replace('<head>', '<head><meta http-equiv="Content-Security-Policy" content="connect-src ' + (process.env.VITE_API_BASE_URL || '&apos;none&apos;') + '">');
   } }],
-  // Catalog builds have no external auth, payment script or API access.
+  // Catalog builds have no authentication or payment script.
 })

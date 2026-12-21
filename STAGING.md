@@ -13,3 +13,5 @@ The Render blueprint defines a static storefront and a free Node API. The servic
 ## Catalog-only deployment
 
 Until isolated services are ready, set VITE_CATALOG_ONLY=true with no other API or Supabase settings on the static site. This mode bundles synthetic products, disables account access and checkout, omits the payment script and blocks browser connections through CSP. For integrated staging, remove the catalog-only flag when setting all frontend variables in one update and rebuild. Reuse the existing static site rather than creating a duplicate from the blueprint.
+
+In catalog-only mode VITE_API_BASE_URL can optionally point to the isolated Render read-only API, which supplies staging products when reachable. Local samples display during cold starts. The Node service uses backend/staging.js with SUPABASE_PUBLISHABLE_KEY. Only public product reads and health checks work until the four private server settings are present. Switch the frontend to integrated mode after checking the API and configuring test accounts.
