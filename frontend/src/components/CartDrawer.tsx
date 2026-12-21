@@ -191,7 +191,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
               <span className="cart-subtotal-val">₹{subtotal.toFixed(2)}</span>
             </div>
             <p className="cart-tax-notice" style={{ fontStyle: 'italic', marginBottom: '10px' }}>
-              Direct checkout. Payment system integration planned.
+              Payment is confirmed after Razorpay verifies the charge.
             </p>
             <button 
               className="cart-checkout-btn" 
@@ -205,7 +205,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                 </>
               ) : (
                 <>
-                  <span>Place Order • ₹{subtotal.toFixed(2)}</span>
+                  <span>Continue to payment • ₹{subtotal.toFixed(2)}</span>
                   <Icons.ArrowRight size={16} />
                 </>
               )}
