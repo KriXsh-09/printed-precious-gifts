@@ -59,7 +59,7 @@ export const CustomizeModal: React.FC<CustomizeModalProps> = ({
       setPhotoPath((await response.json()).path);
       setCustomPhotoUrl(URL.createObjectURL(file));
     } catch {
-      setUploadError('Uploads require an approved staging account and an active API. Use a test JPEG, PNG or WebP up to 5 MB.');
+      setUploadError('Upload unavailable. Check your sign-in and connection. Use a test JPEG, PNG or WebP up to 5 MB.');
     } finally {
       setIsUploading(false);
       // Reset input element value so the same file can be re-uploaded if desired

@@ -1,3 +1,4 @@
+import {liveShop} from '../lib/release';
 import {useEffect,useState} from 'react';
 import {api} from '../lib/api';
 import {ProductImage} from './Store';
@@ -142,11 +143,11 @@ export function Operations({download}:{download:Download}){
         .join(' ').toLowerCase().includes(query.trim().toLowerCase());
   }).sort((a,b)=>(a.due_date||'9999').localeCompare(b.due_date||'9999')||a.created_at.localeCompare(b.created_at));
   return <section className="ops">
-    <Intake/>
+    {liveShop?<p role="status">New checkout is paused for launch preparation.</p>:<Intake/>}
     {orders?.some(r=>stage(r)==='Payment review')&&<p role="alert">Payment review required. Hold affected jobs until reconciled.</p>}
     {orders?.some(r=>r.due_date && r.due_date<today() && !['delivered','shipped','cancelled'].includes(r.status))&&
       <p role="alert">Dispatch overdue. Check the earliest due dates in Active.</p>}
-    <div className="ops-tools"><h2>Daily totals</h2><label>Staging · India time<input type="date" value={day} onChange={e=>date(e.target.value)}/></label></div>
+    <div className="ops-tools"><h2>Daily totals</h2><label>India time<input type="date" value={day} onChange={e=>date(e.target.value)}/></label></div>
     {day&&<Finance key={day+version} day={day}/>}
     <div className="ops-tools"><h2>Work queue · {matches.length}</h2>
       <input type="search" aria-label="Search orders" placeholder="Reference, customer or item" value={query} onChange={e=>search(e.target.value)}/>

@@ -1,3 +1,4 @@
+import {liveShop} from '../lib/release';
 import { useEffect, useRef, useState } from 'react';
 import { api } from '../lib/api';
 import { supabase } from '../lib/supabase';
@@ -21,11 +22,11 @@ const total=(rows:Line[])=>rows.reduce((sum,row)=>sum+Math.round(row.price*100)*
 
 function Receipt({rows,reload,now}:{now:number;rows:Line[];reload:()=>void}) {
   const first=rows[0];
-  const ref=first.razorpay_order_id;
+  const ref=first.razorpay_order_id||first.id;
   const simulated=ref.startsWith('sim_');
   const credits=rows.reduce((sum,r)=>sum+Math.round(Number(r.refunded||0)*100),0);
   const paid=first.payment_status==='paid';
-  const pending=first.payment_status==='pending';
+  const pending=!liveShop && first.payment_status==='pending';
   const active=Date.parse(first.reserved_until)>now;
   const [busy,setBusy]=useState(false);
   const [message,setMessage]=useState('');
@@ -83,7 +84,7 @@ function Receipt({rows,reload,now}:{now:number;rows:Line[];reload:()=>void}) {
   }
   return <article className="receipt">
     <header><div><small>{new Date(first.created_at).toLocaleString('en-IN')} {simulated && ' · Simulation'}</small>
-      <h2>{credits===total(rows)?'Refunded':paid?'Payment confirmed':pending?active?'Awaiting payment':'Reservation expired':first.payment_status==='review'?'Payment received · Contact support':'Payment failed'}</h2>
+      <h2>{liveShop?'Previous order · '+first.status:credits===total(rows)?'Refunded':paid?'Payment confirmed':pending?active?'Awaiting payment':'Reservation expired':first.payment_status==='review'?'Payment received · Contact support':'Payment failed'}</h2>
       <code>{ref}</code></div><strong>{money.format(total(rows)/100)}</strong></header>
     {rows.map(row=><div className="receipt-line" key={row.id}>
       <ProductImage src={row.product_image||'/sample.png'} alt="" />
@@ -103,7 +104,7 @@ function Receipt({rows,reload,now}:{now:number;rows:Line[];reload:()=>void}) {
     <footer>
       {pending && active && <button disabled={busy} onClick={()=>check(true)}>{simulated?'Simulate payment · No charge':'Pay '+money.format(total(rows)/100)}</button>}
       {pending && <button disabled={busy} onClick={()=>check(false)}>Check payment status</button>}
-      {paid && <button onClick={e=>{
+      {paid && !liveShop && <button onClick={e=>{
         const el=e.currentTarget.closest('article')!;
         el.classList.add('printing');
         window.print();
@@ -151,7 +152,7 @@ export function MyOrders({userId,onPaid}:{userId:string;onPaid:(ref:string)=>voi
   },[userId,version,onPaid]);
   const groups=new Map<string,Line[]>();
   for(const row of orders||[]){
-    const key=row.razorpay_order_id;
+    const key=liveShop?row.id:row.razorpay_order_id||row.id;
     if(!groups.has(key))groups.set(key,[]);
     groups.get(key)!.push(row);
   }

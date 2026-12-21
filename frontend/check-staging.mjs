@@ -5,6 +5,9 @@ if (process.env.VITE_CATALOG_ONLY === "true") {
   if (ref || url || key) throw Error("Catalog preview cannot use connected service settings");
   process.exit(0);
 }
+if (!ref && url==='https://nealakkkimmolutfdjiy.supabase.co' &&
+    (key?.startsWith('sb_publishable_') || key?.startsWith('eyJ')) &&
+    (!api || api.replace(/\/$/,'')==='https://printed-precious-gifts-backend.onrender.com')) process.exit(0);
 if (!/^[a-z0-9]{20}$/.test(ref || '') || ref === 'nealakkkimmolutfdjiy' ||
     url !== 'https://' + ref + '.supabase.co' || !key?.startsWith('sb_publishable_') ||
     !/^https:\/\/giftworld-staging-api[a-z0-9-]*\.onrender\.com$/.test(api || '')) {

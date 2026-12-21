@@ -1,3 +1,4 @@
+import {liveShop} from '../lib/release';
 import type {User} from "@supabase/supabase-js";
 import {AddressFields} from "./AddressFields";
 import {blank,address,readDelivery,saveDelivery} from "../lib/delivery";
@@ -128,9 +129,10 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
           {message&&<p role="alert">{message}</p>}
           {step===0&&<div><span>Subtotal · {count} {count===1?'item':'items'}</span><span>{money(total)}</span></div>}
           <div className="bag-total" aria-live="polite">Order total <strong>{money(total)}</strong></div>
+          {liveShop&&<p role="status">Checkout is temporarily unavailable. Your cart is saved.</p>}
           {simulate&&<small>Staging simulation · No money will be taken</small>}
-          <button className="cart-checkout-btn" disabled={busy||(step===1&&!ready)}>
-            {busy?'Please wait…':step===0?'Continue to delivery':step===1?'Review order':simulate?'Start simulation':'Continue to payment'} <Icons.ArrowRight size={18}/>
+          <button className="cart-checkout-btn" disabled={(liveShop&&step===2)||busy||(step===1&&!ready)}>
+            {liveShop&&step===2?'Checkout paused':busy?'Please wait…':step===0?'Continue to delivery':step===1?'Review order':simulate?'Start simulation':'Continue to payment'} <Icons.ArrowRight size={18}/>
           </button>
         </footer>}
       </form>

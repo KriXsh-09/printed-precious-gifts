@@ -15,7 +15,9 @@ function setting(name) {
   return value;
 }
 
-if (process.env.NODE_TEST_CONTEXT === undefined) {
+const production=process.env.SUPABASE_URL?.trim()==='https://nealakkkimmolutfdjiy.supabase.co' &&
+  !process.env.STAGING_PROJECT_REF;
+if (!production && process.env.NODE_TEST_CONTEXT === undefined) {
   const ref = setting("STAGING_PROJECT_REF");
   if (!/^[a-z0-9]{20}$/.test(ref) || ref === "nealakkkimmolutfdjiy" ||
       setting("SUPABASE_URL") !== "https://" + ref + ".supabase.co" ||
@@ -24,7 +26,7 @@ if (process.env.NODE_TEST_CONTEXT === undefined) {
 const db = createClient(setting('SUPABASE_URL'), setting('SUPABASE_SERVICE_ROLE_KEY'), {
   auth: { persistSession: false, autoRefreshToken: false }
 });
-const paymentsReady = ['RAZORPAY_KEY_ID', 'RAZORPAY_KEY_SECRET', 'RAZORPAY_WEBHOOK_SECRET']
+const paymentsReady = !production && ['RAZORPAY_KEY_ID', 'RAZORPAY_KEY_SECRET', 'RAZORPAY_WEBHOOK_SECRET']
   .every(name => process.env[name]?.trim());
 const key_id = paymentsReady && setting('RAZORPAY_KEY_ID');
 const key_secret = paymentsReady && setting('RAZORPAY_KEY_SECRET');
@@ -33,8 +35,8 @@ const gateway = paymentsReady ? new Razorpay({ key_id, key_secret }) : null;
 const photos = db.storage.from('private-customizations');
 const app = express();
 app.disable('x-powered-by');
-app.get("/healthz", (_req, res) => res.json({ environment: "staging", mode: "accounts", simulator: simulator, payments: paymentsReady ? "test" : "disabled" }));
-app.use(cors({ origin: setting('STOREFRONT_ORIGINS').split(',').map(s => s.trim()) }));
+app.get("/healthz", (_req, res) => res.json({ environment: production?'production':'staging', mode: "accounts", simulator: simulator, payments: paymentsReady ? "test" : "disabled" }));
+app.use(cors({ origin: production?['https://giftworldonline.com','https://www.giftworldonline.com']:setting('STOREFRONT_ORIGINS').split(',').map(s => s.trim()) }));
 app.use((req, res, next) => {
   res.set('Cache-Control', 'no-store');
   next();
@@ -145,7 +147,7 @@ async function settle(orderId, paymentId, owner, simulated=false) {
 
 if (!paymentsReady) {
   app.use(['/api/orders/initiate', '/api/orders/verify', '/api/orders/webhook'], (_req, res) =>
-    res.status(503).json({ error: 'Test payments are disabled' }));
+    res.status(503).json({ error: production?'paused':'Test payments are disabled' }));
 }
 app.post('/api/orders/webhook', express.raw({ type: 'application/json' }), route(async (req, res) => {
   requireValid(Buffer.isBuffer(req.body));
@@ -216,7 +218,9 @@ app.post('/api/orders/:reference/check', authenticated, limitPerMinute(12), rout
 app.get('/api/orders', authenticated, admin, route(async (req, res) => {
   const rows=[];
   for (;;) {
-    const {data}=await db.from('orders').select('*,order_events(action,occurred_at,note,actor,amount)')
+    const query=db.from('orders').select('*,order_events(action,occurred_at,note,actor,amount)');
+    if(production)query.eq('legacy',false);
+    const {data}=await query
       .in('payment_status',['paid','review']).order('created_at',{ascending:false}).order('id')
       .range(rows.length,rows.length+249).throwOnError();
     rows.push(...data);
@@ -229,6 +233,7 @@ app.get('/api/intake',authenticated,admin,route(async(req,res)=>{
   res.json(data);
 }));
 app.put('/api/intake',authenticated,admin,limitPerMinute(15),route(async(req,res)=>{
+  requireValid(!production,403);
   const {paused,daily_units,revision}=req.body||{};
   requireValid(typeof paused==='boolean' && Number.isSafeInteger(revision) &&
     (daily_units===null || Number.isInteger(daily_units) && daily_units>=1 && daily_units<=100000));
@@ -260,6 +265,7 @@ app.get('/api/orders/:id/photo', authenticated, admin, route(async (req, res) =>
   res.type('jpg').send(Buffer.from(await file.data.arrayBuffer()));
 }));
 app.post('/api/orders/:id/actions',authenticated,admin,limitPerMinute(60),route(async(req,res)=>{
+  requireValid(!production,403);
   const {version,action,reason,amount,carrier,tracking,date}=req.body || {};
   requireValid(/^[0-9a-f-]{36}$/.test(req.params.id) && Number.isSafeInteger(version) &&
     typeof action==='string' && typeof reason==='string' && reason.length<=500);

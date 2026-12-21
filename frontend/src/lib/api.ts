@@ -1,6 +1,7 @@
+import {liveShop} from './release';
 import { supabase } from './supabase';
 
-export const API_BASE = import.meta.env.VITE_API_BASE_URL || (import.meta.env.DEV ? 'http://localhost:5000' : '');
+export const API_BASE = liveShop ? 'https://printed-precious-gifts-backend.onrender.com' : import.meta.env.VITE_API_BASE_URL || (import.meta.env.DEV ? 'http://localhost:5000' : '');
 export async function api(path: string, options: RequestInit = {}) {
   const { data: { session } } = await supabase.auth.getSession();
   if (!session) throw new Error('Please sign in again.');
