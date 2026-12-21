@@ -1,15 +1,10 @@
 import React, { useState, useEffect } from 'react';
 import * as Icons from 'lucide-react';
-import { supabase, isPlaceholderClient } from '../lib/supabase';
+import { supabase } from '../lib/supabase';
 
 interface Order {
   id: string;
-  user_id: string;
-  user_email: string;
-  customer_name: string;
-  mobile_number: string;
   address: string;
-  product_id: number;
   product_title: string;
   product_image: string | null;
   selected_size: string;
@@ -19,7 +14,6 @@ interface Order {
   status: 'pending' | 'processing' | 'shipped' | 'delivered' | 'cancelled';
   payment_status: 'pending' | 'paid' | 'failed';
   created_at: string;
-  updated_at: string;
 }
 
 interface MyOrdersProps {
@@ -30,72 +24,19 @@ export const MyOrders: React.FC<MyOrdersProps> = ({ userId }) => {
   const [orders, setOrders] = useState<Order[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [deletingOrderId, setDeletingOrderId] = useState<string | null>(null);
-
-  const fetchOrders = async () => {
-    setLoading(true);
-    setError(null);
-
-    try {
-      if (isPlaceholderClient) {
-        console.log('[MyOrders Mock] Fetching orders for user:', userId);
-        setOrders([]);
-        setLoading(false);
-        return;
-      }
-
-      // Fetch all orders regardless of payment status so users can see and delete unpaid ones
-      const { data, error: fetchError } = await supabase
-        .from('orders')
-        .select('*')
-        .eq('user_id', userId)
-        .order('created_at', { ascending: false });
-
-      if (fetchError) throw fetchError;
-
-      setOrders(data || []);
-    } catch (err: any) {
-      console.error('Error fetching orders:', err);
-      setError(err.message || 'Failed to load orders.');
-    } finally {
-      setLoading(false);
-    }
-  };
 
   useEffect(() => {
-    fetchOrders();
+    let active = true;
+    supabase.from('orders').select('id,product_title,product_image,selected_size,custom_photo_url,price,quantity,status,payment_status,created_at,address')
+      .eq('user_id', userId).order('created_at', { ascending: false })
+      .then(({ data, error }) => {
+        if (!active) return;
+        if (error) setError('Failed to load orders.');
+        else setOrders(data);
+        setLoading(false);
+      });
+    return () => { active = false; };
   }, [userId]);
-
-  const handleDeleteOrder = async (orderId: string) => {
-    if (!window.confirm('Are you sure you want to delete this unpaid order?')) {
-      return;
-    }
-
-    setDeletingOrderId(orderId);
-    try {
-      if (isPlaceholderClient) {
-        setOrders((prev) => prev.filter((o) => o.id !== orderId));
-        return;
-      }
-
-      // Secure delete: Only delete if order belongs to user and payment_status is NOT 'paid'
-      const { error: deleteError } = await supabase
-        .from('orders')
-        .delete()
-        .eq('id', orderId)
-        .eq('user_id', userId)
-        .neq('payment_status', 'paid');
-
-      if (deleteError) throw deleteError;
-
-      setOrders((prev) => prev.filter((o) => o.id !== orderId));
-    } catch (err: any) {
-      console.error('Error deleting order:', err);
-      alert(`Failed to delete order: ${err.message || 'Please try again.'}`);
-    } finally {
-      setDeletingOrderId(null);
-    }
-  };
 
   const formatDate = (dateStr: string) => {
     const d = new Date(dateStr);
@@ -274,41 +215,6 @@ export const MyOrders: React.FC<MyOrdersProps> = ({ userId }) => {
                   </div>
                 </div>
 
-                {/* Delete Button for Unpaid Orders */}
-                {order.payment_status !== 'paid' && (
-                  <button
-                    className="delete-unpaid-order-btn"
-                    onClick={() => handleDeleteOrder(order.id)}
-                    disabled={deletingOrderId === order.id}
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '6px',
-                      backgroundColor: '#fef2f2',
-                      color: '#ef4444',
-                      border: '1px solid rgba(239, 68, 68, 0.2)',
-                      padding: '8px 14px',
-                      borderRadius: '8px',
-                      fontSize: '0.82rem',
-                      fontWeight: 600,
-                      cursor: 'pointer',
-                      transition: 'all 0.2s ease',
-                    }}
-                    onMouseEnter={(e) => {
-                      e.currentTarget.style.backgroundColor = '#fee2e2';
-                    }}
-                    onMouseLeave={(e) => {
-                      e.currentTarget.style.backgroundColor = '#fef2f2';
-                    }}
-                  >
-                    {deletingOrderId === order.id ? (
-                      <Icons.Loader size={14} className="spinner" />
-                    ) : (
-                      <Icons.Trash2 size={14} />
-                    )}
-                    <span>Delete Order</span>
-                  </button>
-                )}
               </div>
             </div>
           ))}

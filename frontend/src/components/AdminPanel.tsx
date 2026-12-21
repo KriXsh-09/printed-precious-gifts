@@ -1,6 +1,6 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import * as Icons from 'lucide-react';
-import { supabase, isPlaceholderClient } from '../lib/supabase';
+import { api } from '../lib/api';
 import type { Product } from '../App';
 
 interface Order {
@@ -67,38 +67,15 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   const [ordersError, setOrdersError] = useState<string | null>(null);
   const [togglingOrderId, setTogglingOrderId] = useState<string | null>(null);
 
-  // Fetch orders when tab changes to orders
-  useEffect(() => {
-    if (activeTab === 'orders') {
-      fetchOrders();
-    }
-  }, [activeTab]);
-
   const fetchOrders = async () => {
     setOrdersLoading(true);
     setOrdersError(null);
 
     try {
-      if (isPlaceholderClient) {
-        console.log('[Admin Mock] Fetching all orders');
-        setOrders([]);
-        setOrdersLoading(false);
-        return;
-      }
-
-      const { data, error } = await supabase
-        .from('orders')
-        .select('*')
-        .eq('payment_status', 'paid')
-        .order('created_at', { ascending: false });
-
-
-      if (error) throw error;
-
-      setOrders(data || []);
-    } catch (err: any) {
+      setOrders(await (await api('orders')).json());
+    } catch (err) {
       console.error('Error fetching orders:', err);
-      setOrdersError(err.message || 'Failed to load orders.');
+      setOrdersError(err instanceof Error ? err.message : 'Failed to load orders.');
     } finally {
       setOrdersLoading(false);
     }
@@ -108,28 +85,17 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
     setTogglingOrderId(orderId);
 
     try {
-      if (isPlaceholderClient) {
-        console.log('[Admin Mock] Change order status:', orderId, newStatus);
-        setOrders((prev) =>
-          prev.map((o) => (o.id === orderId ? { ...o, status: newStatus } : o))
-        );
-        setTogglingOrderId(null);
-        return;
-      }
-
-      const { error } = await supabase
-        .from('orders')
-        .update({ status: newStatus })
-        .eq('id', orderId);
-
-      if (error) throw error;
+      await api('orders/' + orderId + '/status', {
+        method: 'PUT', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status: newStatus })
+      });
 
       setOrders((prev) =>
         prev.map((o) => (o.id === orderId ? { ...o, status: newStatus } : o))
       );
-    } catch (err: any) {
+    } catch (err) {
       console.error('Error updating order status:', err);
-      alert(`Failed to update status: ${err.message}`);
+      alert(`Failed to update status: ${err instanceof Error ? err.message : 'Please retry'}`);
     } finally {
       setTogglingOrderId(null);
     }
@@ -137,7 +103,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
 
   const handleDownloadPhoto = async (url: string, productTitle: string) => {
     try {
-      const response = await fetch(url);
+      const response = await api('orders/' + url + '/photo');
       if (!response.ok) throw new Error('Network response was not ok');
       const blob = await response.blob();
       const blobUrl = window.URL.createObjectURL(blob);
@@ -149,9 +115,8 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
       link.click();
       document.body.removeChild(link);
       window.URL.revokeObjectURL(blobUrl);
-    } catch (err) {
-      console.warn('Cross-origin fetch failed, opening in a new tab instead:', err);
-      window.open(url, '_blank', 'noopener,noreferrer');
+    } catch {
+      alert('Photo unavailable. Please check the order and try again.');
     }
   };
 
@@ -177,33 +142,11 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
     setUploadError(null);
 
     try {
-      const fileExt = file.name.split('.').pop();
-      const fileName = `${Date.now()}-${Math.random().toString(36).substring(2, 9)}.${fileExt}`;
-      const filePath = `products/${fileName}`;
-
-      // Ensure the admin role is seeded in user_roles before uploading.
-      // The storage policy checks user_roles for admin access.
-      await supabase.rpc('ensure_admin_role');
-
-      const { error } = await supabase.storage
-        .from('product-images')
-        .upload(filePath, file, {
-          cacheControl: '3600',
-          upsert: false
-        });
-
-      if (error) {
-        throw error;
-      }
-
-      const { data: { publicUrl } } = supabase.storage
-        .from('product-images')
-        .getPublicUrl(filePath);
-
+      const { publicUrl } = await (await api('products/image', { method: 'POST', body: file })).json();
       setImages(prev => [...prev, publicUrl]);
-    } catch (err: any) {
+    } catch (err) {
       console.error('Error uploading image:', err);
-      setUploadError(err.message || 'Failed to upload image. Make sure the storage bucket "product-images" is created and public.');
+      setUploadError(err instanceof Error ? err.message : 'Failed to upload image. Make sure the storage bucket "product-images" is created and public.');
     } finally {
       setIsUploading(false);
       // Reset the file input so the same file can be re-selected
@@ -249,7 +192,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
     setIsFormOpen(true);
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg(null);
 
@@ -282,13 +225,13 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
       is_popular: isPopular,
     };
 
-    if (editingProduct) {
-      onUpdateProduct(editingProduct.id, payload);
-    } else {
-      onAddProduct(payload);
+    try {
+      if (editingProduct) await onUpdateProduct(editingProduct.id, payload);
+      else await onAddProduct(payload);
+      setIsFormOpen(false);
+    } catch {
+      setErrorMsg('Save failed. Check your session and product details.');
     }
-
-    setIsFormOpen(false);
   };
 
   const handleDelete = (id: number, productTitle: string) => {
@@ -348,7 +291,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
         </button>
         <button
           className={`admin-tab-btn ${activeTab === 'orders' ? 'active' : ''}`}
-          onClick={() => setActiveTab('orders')}
+          onClick={() => { setActiveTab('orders'); void fetchOrders(); }}
         >
           <Icons.ShoppingCart size={16} />
           <span>Orders</span>
@@ -593,7 +536,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                               <select
                                 className={`admin-status-select ${order.status}`}
                                 value={order.status}
-                                onChange={(e) => handleStatusChange(order.id, e.target.value as any)}
+                                onChange={(e) => handleStatusChange(order.id, e.target.value as Order['status'])}
                                 disabled={togglingOrderId === order.id}
                               >
                                 <option value="pending">Pending</option>
@@ -610,7 +553,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                             {order.custom_photo_url && (
                               <button
                                 className="admin-action-btn download"
-                                onClick={() => handleDownloadPhoto(order.custom_photo_url!, order.product_title)}
+                                onClick={() => handleDownloadPhoto(order.id, order.product_title)}
                                 aria-label="Download custom photo"
                                 title="Download custom photo"
                               >

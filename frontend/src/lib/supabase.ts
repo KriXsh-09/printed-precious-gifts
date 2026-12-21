@@ -1,9 +1,9 @@
 import { createClient } from '@supabase/supabase-js';
 
-const supabaseUrl = import.meta.env.VITE_SUPABASE_URL || 'https://placeholder-project-id.supabase.co';
-const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY || 'placeholder-anon-key';
+const url = import.meta.env.VITE_SUPABASE_URL;
+const key = import.meta.env.VITE_SUPABASE_ANON_KEY;
+if (!url || !key || /placeholder/i.test(url + key)) {
+  throw new Error('Supabase configuration missing');
+}
 
-// Helper to determine if we are running on a placeholder/unconfigured URL
-export const isPlaceholderClient = supabaseUrl.includes('placeholder') || supabaseAnonKey.includes('placeholder');
-
-export const supabase = createClient(supabaseUrl, supabaseAnonKey);
+export const supabase = createClient(url, key);

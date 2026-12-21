@@ -5,7 +5,8 @@
   "type": "module",
   "scripts": {
     "start": "node index.js",
-    "dev": "nodemon index.js"
+    "dev": "nodemon index.js",
+    "test": "node --test"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.43.4",
@@ -13,9 +14,11 @@
     "dotenv": "^16.4.5",
     "essentia-clone-root": "file:..",
     "express": "^4.21.2",
-    "razorpay": "^2.9.6"
+    "razorpay": "^2.9.6",
+    "sharp": "^0.35.6"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "^0.6.3",
     "nodemon": "^3.1.9"
   }
 }

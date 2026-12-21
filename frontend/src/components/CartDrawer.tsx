@@ -10,9 +10,7 @@ export interface CartItem {
   quantity: number;
   size?: string;
   customPhotoUrl?: string;
-  customerName?: string;
-  mobileNumber?: string;
-  address?: string;
+  photoPath?: string;
 }
 
 interface CartDrawerProps {
@@ -38,24 +36,13 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
   const [shippingMobile, setShippingMobile] = React.useState('');
   const [shippingAddress, setShippingAddress] = React.useState('');
 
-  React.useEffect(() => {
-    if (isOpen) {
-      // Find first item with customer details to pre-populate
-      const itemWithDetails = cartItems.find(item => item.customerName || item.mobileNumber || item.address);
-      if (itemWithDetails) {
-        setShippingName(prev => prev || itemWithDetails.customerName || '');
-        setShippingMobile(prev => prev || itemWithDetails.mobileNumber || '');
-        setShippingAddress(prev => prev || itemWithDetails.address || '');
-      }
-    }
-  }, [isOpen, cartItems]);
 
   const handleCheckoutClick = () => {
     if (!shippingName.trim()) {
       alert('Please enter your full name for shipping.');
       return;
     }
-    if (!shippingMobile.trim() || shippingMobile.trim().length < 10) {
+    if (!/^\+?\d{10,15}$/.test(shippingMobile.trim())) {
       alert('Please enter a valid mobile number (at least 10 digits).');
       return;
     }
@@ -113,37 +100,10 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                       </span>
                     )}
 
-                    {(item.customerName || item.mobileNumber || item.address || item.customPhotoUrl) && (
+                    {item.customPhotoUrl && (
                       <div className="cart-item-details-list">
-                        {item.customerName && (
-                          <div className="cart-item-detail-row">
-                            <span className="cart-item-detail-label">Name:</span>
-                            <span>{item.customerName}</span>
-                          </div>
-                        )}
-                        {item.mobileNumber && (
-                          <div className="cart-item-detail-row">
-                            <span className="cart-item-detail-label">Mobile:</span>
-                            <span>{item.mobileNumber}</span>
-                          </div>
-                        )}
-                        {item.address && (
-                          <div className="cart-item-detail-row">
-                            <span className="cart-item-detail-label">Address:</span>
-                            <span>{item.address}</span>
-                          </div>
-                        )}
-                        {item.customPhotoUrl && (
-                          <div className="cart-item-detail-row" style={{ marginTop: '4px' }}>
-                            <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                              <span className="cart-item-custom-badge" style={{ margin: 0, alignSelf: 'flex-start' }}>
-                                <Icons.ImageIcon size={12} />
-                                Custom Photo
-                              </span>
-                              <img src={item.customPhotoUrl} alt="Custom print upload" className="cart-item-custom-thumb" />
-                            </div>
-                          </div>
-                        )}
+                        <span className="cart-item-custom-badge">Custom Photo</span>
+                        <img src={item.customPhotoUrl} alt="Custom print upload" className="cart-item-custom-thumb" />
                       </div>
                     )}
 

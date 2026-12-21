@@ -1,12 +1,13 @@
+import type { User } from '@supabase/supabase-js';
 import React, { useState } from 'react';
 import * as Icons from 'lucide-react';
-import { supabase, isPlaceholderClient } from '../lib/supabase';
+import { supabase } from '../lib/supabase';
 
 interface AuthModalProps {
   isOpen: boolean;
   onClose: () => void;
   initialTab?: 'signin' | 'register';
-  onAuthSuccess: (user: any) => void;
+  onAuthSuccess: (user: User) => void;
 }
 
 export const AuthModal: React.FC<AuthModalProps> = ({
@@ -50,27 +51,6 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           setLoading(false);
           return;
         }
-        if (isPlaceholderClient) {
-          // Mock SignUp Simulation
-          console.log('[Auth Mock] SignUp request with:', email, fullName);
-          setTimeout(() => {
-            const mockUser = {
-              id: 'mock-uuid-1234',
-              email: email,
-              user_metadata: {
-                full_name: fullName,
-              },
-            };
-            onAuthSuccess(mockUser);
-            setSuccessMsg('Registration successful! (Simulation mode)');
-            setTimeout(() => {
-              onClose();
-            }, 1200);
-            setLoading(false);
-          }, 1000);
-          return;
-        }
-
         // Live Supabase SignUp with Email Confirmation
         const { data, error } = await supabase.auth.signUp({
           email,
@@ -92,27 +72,6 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           setSuccessMsg('Registration successful! Please check your email to confirm your account before logging in.');
         }
       } else {
-        if (isPlaceholderClient) {
-          // Mock SignIn Simulation
-          console.log('[Auth Mock] SignIn request with:', email);
-          setTimeout(() => {
-            const mockUser = {
-              id: 'mock-uuid-1234',
-              email: email,
-              user_metadata: {
-                full_name: email.split('@')[0].charAt(0).toUpperCase() + email.split('@')[0].slice(1),
-              },
-            };
-            onAuthSuccess(mockUser);
-            setSuccessMsg('Successfully signed in!');
-            setTimeout(() => {
-              onClose();
-            }, 1200);
-            setLoading(false);
-          }, 800);
-          return;
-        }
-
         // Live Supabase SignIn
         const { data, error } = await supabase.auth.signInWithPassword({
           email,
@@ -129,13 +88,11 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           }, 1000);
         }
       }
-    } catch (err: any) {
+    } catch (err) {
       console.error('Auth error:', err);
-      setErrorMsg(err.message || 'An error occurred during authentication');
+      setErrorMsg(err instanceof Error ? err.message : 'An error occurred during authentication');
     } finally {
-      if (!isPlaceholderClient) {
-        setLoading(false);
-      }
+      setLoading(false);
     }
   };
 

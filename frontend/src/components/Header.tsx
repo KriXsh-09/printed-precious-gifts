@@ -1,3 +1,4 @@
+import type { User } from '@supabase/supabase-js';
 import React, { useState } from 'react';
 import * as Icons from 'lucide-react';
 
@@ -11,7 +12,7 @@ interface HeaderProps {
   navItems?: NavItem[];
   cartCount: number;
   onOpenCart: () => void;
-  currentUser: any;
+  currentUser: User | null;
   onSignOut: () => void;
   onOpenAuth: (tab: 'signin' | 'register') => void;
   isAdminUser?: boolean;
@@ -34,8 +35,7 @@ export const Header: React.FC<HeaderProps> = ({
 }) => {
   const [isProfileOpen, setIsProfileOpen] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
-  const adminEmail = import.meta.env.VITE_ADMIN_EMAIL || 'giftworldonlineofficial@gmail.com';
-  const isAdmin = isAdminUser !== undefined ? isAdminUser : (currentUser && currentUser.email?.toLowerCase() === adminEmail.toLowerCase());
+  const isAdmin = isAdminUser;
 
   const handleProfileClick = (e: React.MouseEvent) => {
     e.stopPropagation();

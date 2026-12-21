@@ -1,3 +1,15 @@
+import type { User } from '@supabase/supabase-js';
+
+interface PaymentResponse {
+  razorpay_order_id: string;
+  razorpay_payment_id: string;
+  razorpay_signature: string;
+}
+declare global {
+  interface Window {
+    Razorpay?: new (options: object) => { open(): void };
+  }
+}
 import { useState, useEffect, useRef } from 'react';
 import { Header } from './components/Header';
 import { Hero } from './components/Hero';
@@ -7,7 +19,8 @@ import { OurCollection } from './components/OurCollection';
 import { CartDrawer } from './components/CartDrawer';
 import type { CartItem } from './components/CartDrawer';
 import { AuthModal } from './components/AuthModal';
-import { supabase, isPlaceholderClient } from './lib/supabase';
+import { supabase } from './lib/supabase';
+import { API_BASE, api } from './lib/api';
 import * as Icons from 'lucide-react';
 import Lenis from 'lenis';
 import { AdminPanel } from './components/AdminPanel';
@@ -51,150 +64,8 @@ export interface Product {
   tag?: string;
 }
 
-const defaultProducts: Product[] = [
-  {
-    id: 1,
-    title: 'Divine Ganesha Statue',
-    description: 'Detailed 3D printed deity statue in antique bronze finish.',
-    price: 49.00,
-    rating: 4.9,
-    reviews: 124,
-    image: 'https://files.catbox.moe/hhyds5.png',
-    collection_id: 'divine',
-    is_popular: true,
-    tag: 'Best Seller'
-  },
-  {
-    id: 2,
-    title: 'Personalized Couple Sculpture',
-    description: 'Custom 3D miniature figurines sculpted from your photos.',
-    price: 129.00,
-    rating: 4.8,
-    reviews: 86,
-    image: 'https://files.catbox.moe/zhjil3.png',
-    collection_id: 'couples',
-    is_popular: true,
-    tag: 'Customizable'
-  },
-  {
-    id: 3,
-    title: 'Lithophane Magic Lamp',
-    description: 'Cylindrical photo lamp that glows with your favorite memory.',
-    price: 69.00,
-    rating: 4.9,
-    reviews: 210,
-    image: 'https://files.catbox.moe/ghoz6k.png',
-    collection_id: 'vault',
-    is_popular: true,
-    tag: 'Trending'
-  },
-  {
-    id: 4,
-    title: 'Custom 3D Nameplate',
-    description: 'Premium home nameplate with raised lettering and marble texture.',
-    price: 39.00,
-    rating: 4.7,
-    reviews: 58,
-    image: 'https://files.catbox.moe/ash2mc.png',
-    collection_id: 'singles',
-    is_popular: true,
-    tag: 'New'
-  },
-  {
-    id: 5,
-    title: 'Shiva Meditating Sculpture',
-    description: 'Serene meditating Lord Shiva statue, resin printed, matte gray stone finish.',
-    price: 59.00,
-    rating: 4.9,
-    reviews: 42,
-    image: 'https://files.catbox.moe/rix4zz.png',
-    collection_id: 'divine',
-    is_popular: false
-  },
-  {
-    id: 6,
-    title: 'Radha Krishna Statue',
-    description: 'Detailed divine couple miniature in white marble resin finish.',
-    price: 89.00,
-    rating: 4.8,
-    reviews: 31,
-    image: 'https://files.catbox.moe/rix4zz.png',
-    collection_id: 'divine',
-    is_popular: false
-  },
-  {
-    id: 7,
-    title: 'Custom Hand-in-Hand Miniature',
-    description: 'A beautiful keepsake capturing a couple holding hands, resin-cast detail.',
-    price: 99.00,
-    rating: 4.9,
-    reviews: 23,
-    image: 'https://files.catbox.moe/j5bog0.png',
-    collection_id: 'couples',
-    is_popular: false
-  },
-  {
-    id: 8,
-    title: 'Mini Portrait Bust',
-    description: 'Highly detailed 1:6 scale portrait bust printed from your profile photo.',
-    price: 79.00,
-    rating: 4.8,
-    reviews: 19,
-    image: 'https://files.catbox.moe/zhjil3.png',
-    collection_id: 'singles',
-    is_popular: false
-  },
-  {
-    id: 9,
-    title: 'Rotating Photo Cube Lamp',
-    description: 'Four-sided lithophane cube lamp containing 4 of your custom pictures.',
-    price: 99.00,
-    rating: 4.9,
-    reviews: 67,
-    image: 'https://files.catbox.moe/ghoz6k.png',
-    collection_id: 'vault',
-    is_popular: false
-  }
-];
-
-const defaultReviews: Review[] = [
-  {
-    id: 'rev-1',
-    user_id: 'user-1',
-    user_name: 'Aarav Sharma',
-    product_id: 1,
-    product_title: 'Divine Ganesha Statue',
-    product_image: 'https://files.catbox.moe/hhyds5.png',
-    rating: 5,
-    comment: 'Absolutely gorgeous! The level of detail on Ganesha is stunning, and the antique bronze finish looks extremely premium on my office desk. Highly recommend!',
-    created_at: '2026-05-15T12:00:00Z',
-  },
-  {
-    id: 'rev-2',
-    user_id: 'user-2',
-    user_name: 'Priya Patel',
-    product_id: 2,
-    product_title: 'Personalized Couple Sculpture',
-    product_image: 'https://files.catbox.moe/zhjil3.png',
-    rating: 5,
-    comment: 'I ordered this for our 5th anniversary. It turned out beyond my expectations! The resemblance is amazing and the seller was very helpful with customization. Thank you!',
-    created_at: '2026-05-18T15:30:00Z',
-  },
-  {
-    id: 'rev-3',
-    user_id: 'user-3',
-    user_name: 'Karan Malhotra',
-    product_id: 3,
-    product_title: 'Lithophane Magic Lamp',
-    product_image: 'https://files.catbox.moe/ghoz6k.png',
-    rating: 4,
-    comment: 'Unique gift idea. The photos show up beautifully when the light is switched on. A bit smaller than expected, but the quality makes up for it.',
-    created_at: '2026-05-22T09:45:00Z',
-  }
-];
-
 function App() {
-  const [data, setData] = useState<BackendData | null>({
+  const [data] = useState<BackendData | null>({
     logo: {
       text: 'Giftworld',
       icon: 'Gift'
@@ -214,16 +85,12 @@ function App() {
       }
     }
   });
-  const [loading, setLoading] = useState(true);
   
-  // API base URL
-  const API_BASE = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1'
-    ? 'http://localhost:5000'
-    : (import.meta.env.VITE_API_BASE_URL || 'https://printed-precious-gifts-backend.onrender.com');
 
   // Cart, Auth & Products States
-  const [user, setUser] = useState<any>(null);
-  const [userRole, setUserRole] = useState<'customer' | 'admin'>('customer');
+  const [user, setUser] = useState<User | null>(null);
+  const [adminId, setAdminId] = useState<string | null>(null);
+  const isAdmin = !!user && adminId === user.id;
   const [cart, setCart] = useState<CartItem[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
   const [reviews, setReviews] = useState<Review[]>([]);
@@ -249,7 +116,7 @@ function App() {
     
     if (product.collection_id === 'vault' || product.collection_id === 'readymade' || product.collection_id === 'lamps') {
       handleAddToCart({
-        cartItemId: `${product.id}-vault-${Date.now()}`,
+        cartItemId: `${product.id}-vault-${crypto.randomUUID()}`,
         id: product.id,
         title: product.title,
         price: product.price,
@@ -343,144 +210,22 @@ function App() {
 
   // Dynamic role checker based on backend API
   useEffect(() => {
-    const fetchUserRole = async () => {
-      if (!user) {
-        setUserRole('customer');
-        return;
-      }
-      try {
-        const { data: { session } } = await supabase.auth.getSession();
-        const token = session?.access_token;
-        if (!token) {
-          setUserRole('customer');
-          return;
-        }
-        const res = await fetch(`${API_BASE}/api/auth/role`, {
-          headers: {
-            'Authorization': `Bearer ${token}`
-          }
-        });
-        if (res.ok) {
-          const data = await res.json();
-          setUserRole(data.role);
-          // If admin, ensure the user_roles row exists in Supabase DB
-          // This is required for storage upload policies to work
-          if (data.role === 'admin') {
-            supabase.rpc('ensure_admin_role').then(({ error }) => {
-              if (error) console.warn('ensure_admin_role RPC failed (run supabase_ensure_admin_fn.sql):', error.message);
-            });
-          }
-        } else {
-          setUserRole('customer');
-        }
-      } catch (err) {
-        console.warn('Failed to fetch role from backend API:', err);
-        // Check env fallback locally
-        const adminEmail = import.meta.env.VITE_ADMIN_EMAIL || 'giftworldonlineofficial@gmail.com';
-        const isAdmin = user && user.email?.toLowerCase() === adminEmail.toLowerCase();
-        setUserRole(isAdmin ? 'admin' : 'customer');
-      }
-    };
-
-    fetchUserRole();
+    let active = true;
+    if (user) api('auth/role').then(res => res.json()).then(data => {
+      if (active) setAdminId(data.role === 'admin' ? user.id : null);
+    }).catch(() => { if (active) setAdminId(null); });
+    return () => { active = false; };
   }, [user]);
 
-  // Route Guard for Admin Panel & My Orders
+
+  // Read catalog data without seeding production tables
   useEffect(() => {
-    if (currentView === 'admin') {
-      const adminEmail = import.meta.env.VITE_ADMIN_EMAIL || 'giftworldonlineofficial@gmail.com';
-      const isAdminUser = user && (userRole === 'admin' || user.email?.toLowerCase() === adminEmail.toLowerCase());
-      if (!isAdminUser) {
-        window.location.hash = '';
-        setCurrentView('home');
-      }
-    }
-    if (currentView === 'my-orders' && !user) {
-      window.location.hash = '';
-      setCurrentView('home');
-    }
-  }, [currentView, user, userRole]);
-
-  // Seed / Load products
-  useEffect(() => {
-    const fetchProducts = async () => {
-      try {
-        if (isPlaceholderClient) {
-          throw new Error('Placeholder client: bypass remote read');
-        }
-        
-        const { data: dbProducts, error } = await supabase
-          .from('products')
-          .select('*')
-          .order('id', { ascending: true });
-          
-        if (error) throw error;
-
-        if (dbProducts && dbProducts.length > 0) {
-          setProducts(dbProducts);
-          localStorage.setItem('giftworld_products', JSON.stringify(dbProducts));
-        } else {
-          // Seed database if empty
-          const { error: seedError } = await supabase.from('products').insert(defaultProducts);
-          if (!seedError) {
-            setProducts(defaultProducts);
-            localStorage.setItem('giftworld_products', JSON.stringify(defaultProducts));
-          }
-        }
-      } catch (err) {
-        console.warn('Supabase products fetch bypassed or failed, using LocalStorage. Error:', err);
-        const local = localStorage.getItem('giftworld_products');
-        if (local) {
-          setProducts(JSON.parse(local));
-        } else {
-          setProducts(defaultProducts);
-          localStorage.setItem('giftworld_products', JSON.stringify(defaultProducts));
-        }
-      }
-    };
-
-    fetchProducts();
-  }, []);
-
-  // Seed / Load reviews
-  useEffect(() => {
-    const fetchReviews = async () => {
-      try {
-        if (isPlaceholderClient) {
-          throw new Error('Placeholder client: bypass remote read');
-        }
-        
-        const { data: dbReviews, error } = await supabase
-          .from('reviews')
-          .select('*')
-          .order('created_at', { ascending: false });
-          
-        if (error) throw error;
-
-        if (dbReviews && dbReviews.length > 0) {
-          setReviews(dbReviews);
-          localStorage.setItem('giftworld_reviews', JSON.stringify(dbReviews));
-        } else {
-          // Seed database with default reviews if empty
-          const { error: seedError } = await supabase.from('reviews').insert(defaultReviews);
-          if (!seedError) {
-            setReviews(defaultReviews);
-            localStorage.setItem('giftworld_reviews', JSON.stringify(defaultReviews));
-          }
-        }
-      } catch (err) {
-        console.warn('Supabase reviews fetch bypassed or failed, using LocalStorage. Error:', err);
-        const local = localStorage.getItem('giftworld_reviews');
-        if (local) {
-          setReviews(JSON.parse(local));
-        } else {
-          setReviews(defaultReviews);
-          localStorage.setItem('giftworld_reviews', JSON.stringify(defaultReviews));
-        }
-      }
-    };
-
-    fetchReviews();
+    supabase.from('products').select('*').order('id').then(({ data, error }) => {
+      if (error) alert('Catalog unavailable. Please refresh.');
+      else setProducts(data);
+    });
+    supabase.from('reviews').select('*').order('created_at', { ascending: false })
+      .then(({ data }) => setReviews(data || []));
   }, []);
 
   // Supabase Auth state listener
@@ -500,6 +245,10 @@ function App() {
         window.location.hash = '';
         setCurrentView('home');
       } else {
+        setCart([]);
+        setIsCartOpen(false);
+        setAdminId(null);
+        setCustomizeProduct(null);
         setUser(null);
         // Force redirect to home on sign out
         window.location.hash = '';
@@ -510,171 +259,32 @@ function App() {
     return () => subscription.unsubscribe();
   }, []);
 
-  // Load Razorpay checkout script dynamically
-  useEffect(() => {
-    const script = document.createElement('script');
-    script.src = 'https://checkout.razorpay.com/v1/checkout.js';
-    script.async = true;
-    document.body.appendChild(script);
-    return () => {
-      if (document.body.contains(script)) {
-        document.body.removeChild(script);
-      }
-    };
-  }, []);
-
-  // Fetch backend details
-  useEffect(() => {
-    const isLocalhost = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1';
-    if (isLocalhost) {
-      fetch('http://localhost:5000/api/hero')
-        .then((res) => {
-          if (!res.ok) {
-            throw new Error('Network response was not ok');
-          }
-          return res.json();
-          })
-          .then((jsonData: BackendData) => {
-            setData(jsonData);
-            setLoading(false);
-          })
-          .catch(() => {
-            console.log('Backend API optional fetch bypassed, using default client-side data.');
-            setLoading(false);
-          });
-    } else {
-      setLoading(false);
-    }
-  }, []);
 
   // Product CRUD Handlers
-  const handleAddProduct = async (newProd: Omit<Product, 'id' | 'rating' | 'reviews'>) => {
-    try {
-      const { data: { session } } = await supabase.auth.getSession();
-      const token = session?.access_token;
-      
-      const res = await fetch(`${API_BASE}/api/products`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${token}`
-        },
-        body: JSON.stringify(newProd)
-      });
-      if (!res.ok) throw new Error('Backend insertion failed');
-      
-      const savedProduct = await res.json();
-      const updated = [...products, savedProduct];
-      setProducts(updated);
-      localStorage.setItem('giftworld_products', JSON.stringify(updated));
-    } catch (err) {
-      console.warn('Backend API add product failed, using client fallback. Error:', err);
-      const freshProduct: Product = {
-        ...newProd,
-        id: Date.now(), // Unique ID fallback
-        rating: 4.8,
-        reviews: 45,
-      };
-
-      const updated = [...products, freshProduct];
-      setProducts(updated);
-      localStorage.setItem('giftworld_products', JSON.stringify(updated));
-
-      try {
-        if (!isPlaceholderClient) {
-          await supabase.from('products').insert([newProd]);
-        }
-      } catch (dbErr) {
-        console.error('Supabase fallback insert failed:', dbErr);
-      }
-    }
+  const handleAddProduct = async (product: Omit<Product, 'id' | 'rating' | 'reviews'>) => {
+    const res = await api('products', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(product) });
+    const saved = await res.json();
+    setProducts(prev => [...prev, saved]);
   };
-
-  const handleUpdateProduct = async (id: number, updatedFields: Partial<Product>) => {
-    try {
-      const { data: { session } } = await supabase.auth.getSession();
-      const token = session?.access_token;
-      
-      const res = await fetch(`${API_BASE}/api/products/${id}`, {
-        method: 'PUT',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${token}`
-        },
-        body: JSON.stringify(updatedFields)
-      });
-      if (!res.ok) throw new Error('Backend update failed');
-      
-      const updatedProduct = await res.json();
-      const updated = products.map((p) => (p.id === id ? { ...p, ...updatedProduct } : p));
-      setProducts(updated);
-      localStorage.setItem('giftworld_products', JSON.stringify(updated));
-    } catch (err) {
-      console.warn('Backend API update product failed, using client fallback. Error:', err);
-      const updated = products.map((p) => (p.id === id ? { ...p, ...updatedFields } : p));
-      setProducts(updated);
-      localStorage.setItem('giftworld_products', JSON.stringify(updated));
-
-      try {
-        if (!isPlaceholderClient) {
-          await supabase.from('products').update(updatedFields).eq('id', id);
-        }
-      } catch (dbErr) {
-        console.error('Supabase fallback update failed:', dbErr);
-      }
-    }
+  const handleUpdateProduct = async (id: number, product: Partial<Product>) => {
+    const res = await api('products/' + id, { method: 'PUT', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(product) });
+    const saved = await res.json();
+    setProducts(prev => prev.map(p => p.id === id ? saved : p));
   };
-
   const handleDeleteProduct = async (id: number) => {
     try {
-      const { data: { session } } = await supabase.auth.getSession();
-      const token = session?.access_token;
-      
-      const res = await fetch(`${API_BASE}/api/products/${id}`, {
-        method: 'DELETE',
-        headers: {
-          'Authorization': `Bearer ${token}`
-        }
-      });
-      if (!res.ok) throw new Error('Backend deletion failed');
-      
-      const updated = products.filter((p) => p.id !== id);
-      setProducts(updated);
-      localStorage.setItem('giftworld_products', JSON.stringify(updated));
-    } catch (err) {
-      console.warn('Backend API delete product failed, using client fallback. Error:', err);
-      const updated = products.filter((p) => p.id !== id);
-      setProducts(updated);
-      localStorage.setItem('giftworld_products', JSON.stringify(updated));
-
-      try {
-        if (!isPlaceholderClient) {
-          await supabase.from('products').delete().eq('id', id);
-        }
-      } catch (dbErr) {
-        console.error('Supabase fallback delete failed:', dbErr);
-      }
+      await api('products/' + id, { method: 'DELETE' });
+      setProducts(prev => prev.filter(p => p.id !== id));
+    } catch {
+      alert('Product could not be deleted.');
     }
   };
-
   const handleAddReview = async (newReview: Omit<Review, 'id' | 'created_at'>) => {
-    const freshReview: Review = {
-      ...newReview,
-      id: `rev-${Date.now()}`,
-      created_at: new Date().toISOString(),
-    };
-
-    const updated = [freshReview, ...reviews];
-    setReviews(updated);
-    localStorage.setItem('giftworld_reviews', JSON.stringify(updated));
-
-    try {
-      if (!isPlaceholderClient) {
-        await supabase.from('reviews').insert([newReview]);
-      }
-    } catch (err) {
-      console.error('Supabase insert review failed:', err);
-    }
+    const { data, error } = await supabase.from('reviews').insert(newReview).select().single();
+    if (error) throw error;
+    setReviews(prev => [data, ...prev]);
   };
 
   // Cart Operations
@@ -718,7 +328,7 @@ function App() {
       return;
     }
 
-    if (!(window as any).Razorpay) {
+    if (!window.Razorpay) {
       alert('Razorpay payment gateway script is not loaded yet. Please check your internet connection or try again.');
       return;
     }
@@ -726,20 +336,15 @@ function App() {
     setIsCheckingOut(true);
 
     try {
-      const orderPayloads = cart.map((item) => ({
-        user_id: user.id,
-        user_email: user.email || '',
-        customer_name: item.customerName || shippingDetails?.customerName || 'Customer',
-        mobile_number: item.mobileNumber || shippingDetails?.mobileNumber || '',
-        address: item.address || shippingDetails?.address || '',
+      const orderPayloads = cart.map(item => ({
+        customer_name: shippingDetails?.customerName,
+        mobile_number: shippingDetails?.mobileNumber,
+        address: shippingDetails?.address,
         product_id: item.id,
-        product_title: item.title,
-        product_image: item.image,
         selected_size: item.size || 'Standard',
-        custom_photo_url: item.customPhotoUrl || null,
+        custom_photo_url: item.photoPath || null,
         price: item.price,
         quantity: item.quantity,
-        status: 'pending',
       }));
 
       const { data: { session } } = await supabase.auth.getSession();
@@ -756,20 +361,20 @@ function App() {
       });
 
       if (!res.ok) {
-        throw new Error('API order initiation failed');
+        throw new Error(res.status === 409 ? 'Price changed. Refresh and review your cart.' : 'Checkout unavailable. Check your details and try again.');
       }
 
       const orderData = await res.json();
 
       // Open Razorpay Checkout Modal
       const options = {
-        key: import.meta.env.VITE_RAZORPAY_KEY_ID || 'rzp_test_placeholder_key',
+        key: orderData.key_id,
         amount: orderData.amount,
         currency: orderData.currency || 'INR',
         name: 'Giftworld',
         description: 'Payment for your 3D printed gifts',
         order_id: orderData.razorpay_order_id,
-        handler: async function (response: any) {
+        handler: async function (response: PaymentResponse) {
           setIsCheckingOut(true);
           try {
             // Verify payment on backend
@@ -796,8 +401,7 @@ function App() {
             window.location.hash = '#my-orders';
           } catch (verifyErr) {
             console.error('Error during signature verification:', verifyErr);
-            alert('Payment was made, but server verification failed. Your order status will be updated shortly via webhook.');
-            setCart([]);
+            alert('Confirming payment. Check My Orders before paying again.');
             setIsCartOpen(false);
             window.location.hash = '#my-orders';
           } finally {
@@ -819,58 +423,18 @@ function App() {
         }
       };
 
-      const rzp = new (window as any).Razorpay(options);
+      const rzp = new window.Razorpay(options);
       rzp.open();
-    } catch (err: any) {
-      console.warn('Backend API checkout failed, using client fallback. Error:', err);
-      try {
-        if (isPlaceholderClient) {
-          console.log('[Checkout Mock] Placing orders for items:', cart);
-          await new Promise((resolve) => setTimeout(resolve, 1500));
-          setCart([]);
-          setIsCartOpen(false);
-          alert('Order placed successfully (Mock checkout)! You can track it in My Orders.');
-          window.location.hash = '#my-orders';
-          return;
-        }
-
-        // Standard direct database insert fallback (without online payment)
-        const orderPayloads = cart.map((item) => ({
-          user_id: user.id,
-          user_email: user.email || '',
-          customer_name: item.customerName || shippingDetails?.customerName || 'Customer',
-          mobile_number: item.mobileNumber || shippingDetails?.mobileNumber || '',
-          address: item.address || shippingDetails?.address || '',
-          product_id: item.id,
-          product_title: item.title,
-          product_image: item.image,
-          selected_size: item.size || 'Standard',
-          custom_photo_url: item.customPhotoUrl || null,
-          price: item.price,
-          quantity: item.quantity,
-          status: 'pending',
-          payment_status: 'paid', // Direct supabase inserts bypass payment verification
-        }));
-
-        const { error } = await supabase.from('orders').insert(orderPayloads);
-        if (error) throw error;
-
-        setCart([]);
-        setIsCartOpen(false);
-        alert('Order placed successfully! (Offline fallback mode)');
-        window.location.hash = '#my-orders';
-      } catch (fallbackErr: any) {
-        console.error('Checkout failed completely:', fallbackErr);
-        alert(`Failed to place order: ${fallbackErr.message}`);
-      } finally {
-        setIsCheckingOut(false);
-      }
+    } catch (err) {
+      alert(err instanceof Error ? err.message : 'Checkout unavailable.');
+      setIsCheckingOut(false);
     }
   };
 
   const handleSignOut = async () => {
     try {
-      await supabase.auth.signOut();
+      const { error } = await supabase.auth.signOut();
+      if (error) throw error;
       setUser(null);
       window.location.hash = '';
       setCurrentView('home');
@@ -890,20 +454,6 @@ function App() {
   return (
     <div className="app-wrapper">
       <main className="main-content">
-        {loading ? (
-          <div style={{
-            display: 'flex',
-            justifyContent: 'center',
-            alignItems: 'center',
-            height: 'var(--hero-height)',
-            color: '#4b5563',
-            fontSize: '1.2rem',
-            fontWeight: 500
-          }}>
-            Loading Giftworld...
-          </div>
-        ) : (
-          <>
             <Header 
               logoText={data?.logo?.text} 
               navItems={data?.navigation}
@@ -912,11 +462,11 @@ function App() {
               currentUser={user}
               onSignOut={handleSignOut}
               onOpenAuth={handleOpenAuth}
-              isAdminUser={userRole === 'admin'}
+              isAdminUser={isAdmin}
             />
 
             {/* Dynamic View rendering */}
-            {currentView === 'admin' ? (
+            {currentView === 'admin' && isAdmin && user ? (
               <AdminPanel
                 products={products}
                 onAddProduct={handleAddProduct}
@@ -924,7 +474,7 @@ function App() {
                 onDeleteProduct={handleDeleteProduct}
               />
             ) : currentView === 'my-orders' && user ? (
-              <MyOrders userId={user.id} />
+              <MyOrders key={user.id} userId={user.id} />
             ) : currentView === 'support' ? (
               <Support />
             ) : currentView.startsWith('collection-') ? (
@@ -1009,7 +559,7 @@ function App() {
             </footer>
 
             {/* Global Drawer and Modals */}
-            <CartDrawer
+            <CartDrawer key={user?.id}
               isOpen={isCartOpen}
               onClose={() => setIsCartOpen(false)}
               cartItems={cart}
@@ -1036,7 +586,7 @@ function App() {
                   setTimeout(() => {
                     if (prod.collection_id === 'vault' || prod.collection_id === 'readymade' || prod.collection_id === 'lamps') {
                       handleAddToCart({
-                        cartItemId: `${prod.id}-vault-${Date.now()}`,
+                        cartItemId: `${prod.id}-vault-${crypto.randomUUID()}`,
                         id: prod.id,
                         title: prod.title,
                         price: prod.price,
@@ -1051,7 +601,7 @@ function App() {
               }}
             />
 
-            <CustomizeModal
+            <CustomizeModal key={user?.id + ':' + customizeProduct?.id}
               isOpen={customizeProduct !== null}
               onClose={() => setCustomizeProduct(null)}
               product={customizeProduct}
@@ -1059,8 +609,6 @@ function App() {
               userEmail={user?.email}
               onAddToCart={handleAddToCart}
             />
-          </>
-        )}
       </main>
     </div>
   );

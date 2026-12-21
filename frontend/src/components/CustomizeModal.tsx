@@ -1,6 +1,6 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import * as Icons from 'lucide-react';
-import { supabase } from '../lib/supabase';
+import { api } from '../lib/api';
 import type { Product } from '../App';
 import type { CartItem } from './CartDrawer';
 
@@ -21,32 +21,13 @@ export const CustomizeModal: React.FC<CustomizeModalProps> = ({
 }) => {
   const [selectedSize, setSelectedSize] = useState<'4"' | '6"' | '8"'>('4"');
   const [customPhotoUrl, setCustomPhotoUrl] = useState<string>('');
+  const [photoPath, setPhotoPath] = useState('');
   const [isUploading, setIsUploading] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [selectedImageIndex, setSelectedImageIndex] = useState<number>(0);
 
-  // Customer detail fields
-  const [customerName, setCustomerName] = useState('');
-  const [mobileNumber, setMobileNumber] = useState('');
-  const [address, setAddress] = useState('');
-
   // Form error state
   const [orderError, setOrderError] = useState<string | null>(null);
-
-  // Reset fields when a new product is loaded or modal opens
-  useEffect(() => {
-    if (isOpen) {
-      setSelectedSize('4"');
-      setCustomPhotoUrl('');
-      setUploadError(null);
-      setIsUploading(false);
-      setCustomerName('');
-      setMobileNumber('');
-      setAddress('');
-      setOrderError(null);
-      setSelectedImageIndex(0);
-    }
-  }, [isOpen, product]);
 
   if (!isOpen || !product) return null;
 
@@ -72,46 +53,13 @@ export const CustomizeModal: React.FC<CustomizeModalProps> = ({
     setIsUploading(true);
     setUploadError(null);
 
-    // Fallback helper to convert file to data URL
-    const readAsDataUrl = (fileToRead: File): Promise<string> => {
-      return new Promise((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onload = () => resolve(reader.result as string);
-        reader.onerror = (err) => reject(err);
-        reader.readAsDataURL(fileToRead);
-      });
-    };
-
     try {
-      const fileExt = file.name.split('.').pop();
-      const fileName = `${Date.now()}-${Math.random().toString(36).substring(2, 9)}.${fileExt}`;
-      const filePath = `customizations/${fileName}`;
-
-      const { error } = await supabase.storage
-        .from('user-customizations')
-        .upload(filePath, file, {
-          cacheControl: '3600',
-          upsert: false
-        });
-
-      if (error) {
-        throw error;
-      }
-
-      const { data: { publicUrl } } = supabase.storage
-        .from('user-customizations')
-        .getPublicUrl(filePath);
-
-      setCustomPhotoUrl(publicUrl);
-    } catch (err: any) {
-      console.warn('Supabase storage upload failed or bypassed, using local file reader fallback. Error:', err);
-      try {
-        const localDataUrl = await readAsDataUrl(file);
-        setCustomPhotoUrl(localDataUrl);
-      } catch (fallbackErr: any) {
-        console.error('File reader fallback failed:', fallbackErr);
-        setUploadError('Failed to process image file. Please try selecting a different photo.');
-      }
+      if (file.size > 5 * 1024 * 1024) throw new Error();
+      const response = await api('photos', { method: 'POST', body: file });
+      setPhotoPath((await response.json()).path);
+      setCustomPhotoUrl(URL.createObjectURL(file));
+    } catch {
+      setUploadError('Upload failed. Use a JPEG, PNG or WebP up to 5 MB and retry.');
     } finally {
       setIsUploading(false);
       // Reset input element value so the same file can be re-uploaded if desired
@@ -121,21 +69,10 @@ export const CustomizeModal: React.FC<CustomizeModalProps> = ({
 
   const handleAddToCartClick = () => {
     setOrderError(null);
-
-    // Validate fields
-    if (!customerName.trim()) {
-      setOrderError('Please enter your name.');
+    if (['singles', 'couples'].includes(product.collection_id) && !customPhotoUrl) {
+      setOrderError('Please upload a reference photo.');
       return;
     }
-    if (!mobileNumber.trim() || mobileNumber.trim().length < 10) {
-      setOrderError('Please enter a valid mobile number (at least 10 digits).');
-      return;
-    }
-    if (!address.trim()) {
-      setOrderError('Please enter your delivery address.');
-      return;
-    }
-
     const currentPrice = getPriceForSize();
     const cartItemId = `${product.id}-${selectedSize}-${Date.now()}`;
 
@@ -147,9 +84,7 @@ export const CustomizeModal: React.FC<CustomizeModalProps> = ({
       image: activeDisplayImage,
       size: selectedSize,
       customPhotoUrl: customPhotoUrl || undefined,
-      customerName: customerName.trim(),
-      mobileNumber: mobileNumber.trim(),
-      address: address.trim(),
+      photoPath: customPhotoUrl ? photoPath : undefined,
     });
 
     onClose();
@@ -231,7 +166,7 @@ export const CustomizeModal: React.FC<CustomizeModalProps> = ({
 
         {/* Image upload section */}
         <div className="cust-form-section">
-          <h4 className="cust-section-title">Upload Reference Photo</h4>
+          <h4 className="cust-section-title">Upload Reference Photo {['couples','singles'].includes(product.collection_id) ? '(required)' : '(optional)'}</h4>
           <p className="cust-section-subtitle">
             Upload the face photo or couple picture to customize this 3D-printed miniature.
           </p>
@@ -246,7 +181,7 @@ export const CustomizeModal: React.FC<CustomizeModalProps> = ({
                 <input
                   id="cust-photo-upload"
                   type="file"
-                  accept="image/*"
+                  accept="image/jpeg,image/png,image/webp"
                   onChange={handlePhotoUpload}
                   disabled={isUploading}
                   style={{ display: 'none' }}
@@ -280,60 +215,6 @@ export const CustomizeModal: React.FC<CustomizeModalProps> = ({
                 <span>{uploadError}</span>
               </div>
             )}
-          </div>
-        </div>
-
-        <div className="cust-divider"></div>
-
-        {/* Customer Details Section */}
-        <div className="cust-form-section">
-          <h4 className="cust-section-title">Your Details</h4>
-          <p className="cust-section-subtitle">
-            Please provide your contact and delivery information.
-          </p>
-
-          <div className="cust-details-form">
-            <div className="cust-field-group">
-              <label htmlFor="cust-name">
-                <Icons.User size={14} />
-                <span>Full Name *</span>
-              </label>
-              <input
-                id="cust-name"
-                type="text"
-                placeholder="e.g., Rahul Sharma"
-                value={customerName}
-                onChange={(e) => setCustomerName(e.target.value)}
-              />
-            </div>
-
-            <div className="cust-field-group">
-              <label htmlFor="cust-mobile">
-                <Icons.Phone size={14} />
-                <span>Mobile Number *</span>
-              </label>
-              <input
-                id="cust-mobile"
-                type="tel"
-                placeholder="e.g., 9876543210"
-                value={mobileNumber}
-                onChange={(e) => setMobileNumber(e.target.value)}
-              />
-            </div>
-
-            <div className="cust-field-group">
-              <label htmlFor="cust-address">
-                <Icons.MapPin size={14} />
-                <span>Delivery Address *</span>
-              </label>
-              <textarea
-                id="cust-address"
-                rows={3}
-                placeholder="Full delivery address including city, state, and PIN code"
-                value={address}
-                onChange={(e) => setAddress(e.target.value)}
-              />
-            </div>
           </div>
         </div>
 

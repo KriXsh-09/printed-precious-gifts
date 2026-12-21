@@ -25,7 +25,7 @@ A full-stack e-commerce web app for ordering personalized, photo-based 3D-printe
 
 **Security**
 - JWT verification on the backend for protected routes
-- Role check (`requireAdmin`) on admin endpoints
+- Database role check on admin endpoints
 - Razorpay payment verified server-side with HMAC-SHA256 signature check, plus a webhook as fallback
 
 ---
@@ -47,7 +47,7 @@ A full-stack e-commerce web app for ordering personalized, photo-based 3D-printe
 ```
 React + TypeScript SPA  ──HTTPS/JSON──►  Express REST API  ──►  Supabase (DB, Auth, Storage)
         │                                       │
-        └──── Supabase Auth / photo upload ─────┘──►  Razorpay (create order, verify signature)
+        └──── Supabase Auth / catalog reads ─────┘──►  Razorpay (create order, verify signature)
 ```
 
 ---
@@ -72,7 +72,7 @@ printed-precious-gifts/
 ## 🚀 Getting Started
 
 ### Prerequisites
-- Node.js 18+ and npm
+- Node.js 24 and npm
 - A [Supabase](https://supabase.com) project
 - A [Razorpay](https://razorpay.com) account (test keys are fine)
 
@@ -89,20 +89,17 @@ Create `backend/.env`:
 ```env
 PORT=5000
 SUPABASE_URL=your_supabase_project_url
-SUPABASE_ANON_KEY=your_supabase_anon_key
 SUPABASE_SERVICE_ROLE_KEY=your_supabase_service_role_key
 RAZORPAY_KEY_ID=your_razorpay_key_id
 RAZORPAY_KEY_SECRET=your_razorpay_key_secret
 RAZORPAY_WEBHOOK_SECRET=your_razorpay_webhook_secret
-ADMIN_EMAIL=your_admin_email
+STOREFRONT_ORIGINS=http://localhost:5173
 ```
 
 Create `frontend/.env`:
 ```env
 VITE_SUPABASE_URL=your_supabase_project_url
 VITE_SUPABASE_ANON_KEY=your_supabase_anon_key
-VITE_RAZORPAY_KEY_ID=your_razorpay_key_id
-VITE_ADMIN_EMAIL=your_admin_email
 VITE_API_BASE_URL=http://localhost:5000
 ```
 
@@ -110,7 +107,7 @@ VITE_API_BASE_URL=http://localhost:5000
 
 ### 3. Set up Supabase
 - Create the tables used by the app: `products`, `orders`, `reviews` and `user_roles`.
-- Create a public Storage bucket named `user-customizations` for customer reference photos.
+- Follow [Phase 1 staging instructions](PHASE1.md) before startup. Customer photos must stay private.
 - Enable email/password sign-in under Authentication.
 
 ### 4. Run the app
@@ -128,11 +125,13 @@ npm run dev
 |---|---|---|---|
 | GET | `/api/hero` | Public | Hero section content |
 | GET | `/api/auth/role` | User | Get the signed-in user's role |
-| GET | `/api/orders` | User | Own orders (all orders for admin) |
+| GET | `/api/orders` | Admin | List paid orders |
 | POST | `/api/orders/initiate` | User | Create pending order and Razorpay order |
 | POST | `/api/orders/verify` | User | Verify Razorpay signature, mark order paid |
 | POST | `/api/orders/webhook` | Razorpay | Async payment event fallback |
-| POST | `/api/orders` | User | Create an order |
+| POST | `/api/photos` | User | Upload private reference image |
+| GET | `/api/orders/:id/photo` | Admin | Read paid order photo |
+| POST | `/api/products/image` | Admin | Publish catalog image |
 | PUT | `/api/orders/:id/status` | Admin | Update order status |
 | POST | `/api/products` | Admin | Add a product |
 | PUT | `/api/products/:id` | Admin | Edit a product |
@@ -152,10 +151,9 @@ npm run dev
 ## 🔮 Future Scope
 - E-mail / SMS / WhatsApp notifications on order status change
 - 3D-model preview for customer approval before production
-- Supabase Row Level Security policies as an extra security layer
 - Admin analytics dashboard
 - More payment gateways and currencies
-- Automated API and end-to-end tests
+- End-to-end payment tests
 
 ---
 

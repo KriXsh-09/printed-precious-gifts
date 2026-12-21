@@ -1,7 +1,8 @@
+import type { User } from '@supabase/supabase-js';
 import React, { useState, useEffect } from 'react';
 import * as Icons from 'lucide-react';
 import type { Product } from '../App';
-import { supabase, isPlaceholderClient } from '../lib/supabase';
+import { supabase } from '../lib/supabase';
 
 export interface Review {
   id: string;
@@ -18,7 +19,7 @@ export interface Review {
 interface ReviewsProps {
   products: Product[];
   reviews: Review[];
-  currentUser: any;
+  currentUser: User | null;
   onAddReview: (review: Omit<Review, 'id' | 'created_at'>) => Promise<void>;
   onOpenAuth: (tab: 'signin' | 'register') => void;
 }
@@ -49,20 +50,14 @@ export const Reviews: React.FC<ReviewsProps> = ({
       }
       setOrdersLoading(true);
       try {
-        if (isPlaceholderClient) {
-          setPurchasedProductIds([1, 2, 3]); // mock products for review in fallback
-          setOrdersLoading(false);
-          return;
-        }
-
         const { data, error } = await supabase
           .from('orders')
           .select('product_id')
-          .eq('user_id', currentUser.id);
+          .eq('user_id', currentUser.id).eq('payment_status', 'paid').eq('status', 'delivered');
         
         if (error) throw error;
         
-        const ids = data ? Array.from(new Set(data.map((o: any) => Number(o.product_id)))) : [];
+        const ids = data ? Array.from(new Set(data.map((o) => Number(o.product_id)))) : [];
         setPurchasedProductIds(ids);
       } catch (err) {
         console.error('Error fetching purchased products for review check:', err);
@@ -96,6 +91,7 @@ export const Reviews: React.FC<ReviewsProps> = ({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!currentUser) return onOpenAuth("signin");
     setErrorMsg(null);
 
     if (!selectedProduct) {
@@ -135,9 +131,9 @@ export const Reviews: React.FC<ReviewsProps> = ({
 
       setIsModalOpen(false);
       alert('Thank you! Your review has been submitted successfully.');
-    } catch (err: any) {
+    } catch (err) {
       console.error('Error submitting review:', err);
-      setErrorMsg(err.message || 'Failed to submit review.');
+      setErrorMsg(err instanceof Error ? err.message : 'Failed to submit review.');
     } finally {
       setIsSubmitting(false);
     }

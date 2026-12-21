@@ -1,0 +1,47 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createHmac } from 'node:crypto';
+import { quote, checkCapture, verifySignature } from './security.js';
+
+const user = { id: 'd64ac32a-3490-47a8-ae9e-5a8970f91506' };
+const product = { id: 1, title: 'Gift', price: 500, price_6in: 799.99, collection_id: 'divine' };
+const input = { product_id: 1, price: 799.99, quantity: 2, selected_size: '6"', address: 'Test',
+  customer_name: 'Demo', mobile_number: '1234567890', payment_status: 'paid', user_id: 'other', product_title: 'fake' };
+const row = { ...quote(input, product, user), razorpay_order_id: 'order_1' };
+const payment = { id: 'pay_1', amount: 159998, currency: 'INR', captured: true, status: 'captured', order_id: 'order_1' };
+test('only trusted fields set price, identity, title and payment state', () => {
+  assert.equal(row.user_id, user.id);
+  assert.equal(row.product_title, product.title);
+  assert.equal(row.payment_status, 'pending');
+  assert.equal(row.price, product.price_6in);
+});
+test('reject stale prices, invalid sizes and non-integer or unbounded quantities', () => {
+  for (const change of [{ price: 2 }, { selected_size: 'Standard' }, { quantity: 0 },
+    { quantity: 1.2 }, { quantity: '2' }, { quantity: 101 }])
+    assert.throws(() => quote({ ...input, ...change }, product, user));
+});
+test('require owner-scoped references on portrait orders', () => {
+  const portrait = { ...product, collection_id: 'couples' };
+  for (const path of [null, 'https://example.org/photo', 'data:image', user.id + '/../other', 'a'.repeat(36) + '/' + user.id + '.jpg'])
+    assert.throws(() => quote({ ...input, custom_photo_url: path }, portrait, user));
+  quote({ ...input, custom_photo_url: user.id + '/' + user.id + '.jpg' }, portrait, user);
+});
+test('check raw signed bytes and reject absent configuration', () => {
+  const mac = createHmac('sha256', 'test').update('body').digest('hex');
+  verifySignature(Buffer.from('body'), mac, 'test');
+  assert.throws(() => verifySignature('body ', mac, 'test'));
+  assert.throws(() => verifySignature('body', mac, ''));
+  assert.throws(() => verifySignature('body', undefined, 'test'));
+});
+test('settle the exact captured INR total across all lines', () => {
+  checkCapture([row, row], { ...payment, amount: 319996 });
+  for (const change of [{ amount: 1 }, { currency: 'USD' }, { order_id: 'order_2' },
+    { status: 'authorized' }, { captured: false }])
+    assert.throws(() => checkCapture([row], { ...payment, ...change }));
+});
+test('paid replay must refer to the same payment, cancelled orders stay closed', () => {
+  const delivered = { ...row, status: 'delivered', payment_status: 'paid', razorpay_payment_id: payment.id };
+  checkCapture([delivered], payment);
+  assert.throws(() => checkCapture([delivered], { ...payment, id: 'pay_2' }));
+  assert.throws(() => checkCapture([{ ...row, status: 'cancelled' }], payment));
+});
