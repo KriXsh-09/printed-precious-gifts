@@ -1,0 +1,7 @@
+const { STAGING_PROJECT_REF: ref, VITE_SUPABASE_URL: url, VITE_API_BASE_URL: api,
+  VITE_SUPABASE_ANON_KEY: key } = process.env;
+if (!/^[a-z0-9]{20}$/.test(ref || '') || ref === 'nealakkkimmolutfdjiy' ||
+    url !== 'https://' + ref + '.supabase.co' || !key?.startsWith('sb_publishable_') ||
+    !/^https:\/\/giftworld-staging-api[a-z0-9-]*\.onrender\.com$/.test(api || '')) {
+  throw Error('Supply the isolated staging project, publishable key and staging API');
+}

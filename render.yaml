@@ -1,0 +1,47 @@
+services:
+  - type: web
+    name: giftworld-staging-api
+    runtime: node
+    branch: staging
+    plan: free
+    buildCommand: cd backend && npm ci --include=dev && npm test && npm prune --omit=dev
+    startCommand: cd backend && npm start
+    healthCheckPath: /healthz
+    envVars:
+      - key: NODE_VERSION
+        value: "24"
+      - key: STAGING_PROJECT_REF
+        sync: false
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_SERVICE_ROLE_KEY
+        sync: false
+      - key: STOREFRONT_ORIGINS
+        sync: false
+      - key: RAZORPAY_KEY_ID
+        sync: false
+      - key: RAZORPAY_KEY_SECRET
+        sync: false
+      - key: RAZORPAY_WEBHOOK_SECRET
+        sync: false
+  - type: web
+    name: giftworld-staging-shop
+    runtime: static
+    branch: staging
+    buildCommand: cd frontend && npm ci --include=dev && npm run lint && npm run build
+    staticPublishPath: ./frontend/dist
+    headers:
+      - path: /*
+        name: X-Robots-Tag
+        value: noindex, nofollow, noarchive
+    envVars:
+      - key: NODE_VERSION
+        value: "24"
+      - key: STAGING_PROJECT_REF
+        sync: false
+      - key: VITE_API_BASE_URL
+        sync: false
+      - key: VITE_SUPABASE_URL
+        sync: false
+      - key: VITE_SUPABASE_ANON_KEY
+        sync: false

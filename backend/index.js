@@ -13,6 +13,12 @@ function setting(name) {
   return value;
 }
 
+if (process.env.NODE_TEST_CONTEXT === undefined) {
+  const ref = setting("STAGING_PROJECT_REF");
+  if (!/^[a-z0-9]{20}$/.test(ref) || ref === "nealakkkimmolutfdjiy" ||
+      setting("SUPABASE_URL") !== "https://" + ref + ".supabase.co" ||
+      !setting("RAZORPAY_KEY_ID").startsWith("rzp_test_")) throw Error("Staging requires isolated resources and test keys");
+}
 const db = createClient(setting('SUPABASE_URL'), setting('SUPABASE_SERVICE_ROLE_KEY'), {
   auth: { persistSession: false, autoRefreshToken: false }
 });
@@ -23,6 +29,7 @@ const gateway = new Razorpay({ key_id, key_secret });
 const photos = db.storage.from('private-customizations');
 const app = express();
 app.disable('x-powered-by');
+app.get("/healthz", (_req, res) => res.json({ environment: "staging", payments: "test" }));
 app.use(cors({ origin: setting('STOREFRONT_ORIGINS').split(',').map(s => s.trim()) }));
 app.use((req, res, next) => {
   res.set('Cache-Control', 'no-store');
