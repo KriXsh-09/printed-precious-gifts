@@ -1,3 +1,5 @@
+import {Studio} from './Studio';
+import {depth} from './depth';
 import { available } from '../lib/pricing';
 import { useEffect, useState } from 'react';
 import { ArrowRight, ArrowUpRight, ChevronLeft, ImagePlus, PackageCheck, Search, Truck, X } from 'lucide-react';
@@ -23,16 +25,7 @@ export function Shop({products,category,loading}:{products:Product[];category:st
     .sort((a,b) => sort === 'featured' ? Number(b.is_popular)-Number(a.is_popular) :
       (startingPrice(a)-startingPrice(b)) * (sort==='low' ? 1 : -1));
   return <div className="store">
-    {!category && <section className="campaign">
-      <div className="campaign-copy">
-        <span className="kicker"><span/> Personalized 3D gifts</span>
-        <h1>Your moments,<br/><em>in miniature.</em></h1>
-        <p>Turn a favourite photo into a custom figurine, or pick a ready-made gift from the Vault.</p>
-        <div className="actions"><a className="primary" href="#collection">Shop the collection <ArrowRight size={19}/></a>
-          <a href="#how">How it works</a></div>
-      </div>
-      <img className="campaign-art" fetchPriority="high" alt="Miniature couple on a wooden base" src="/keepsakes.webp"/>
-    </section>}
+    {!category && <Studio/>}
     <section id="collection" className="browse">
       <div className="shop-heading">
         <h2>{category ? groups[category] : 'Shop the collection'}</h2>
@@ -45,7 +38,7 @@ export function Shop({products,category,loading}:{products:Product[];category:st
         {Object.entries({'':'All gifts',...groups}).map(([id,name])=><a key={id} aria-current={category===id?'page':undefined} href={id?'#collections/'+id:'#collection'}>{name}</a>)}
       </nav>
       <div className="gift-grid">
-        {items.map(p=><a key={p.id} className="gift-card" href={'#product/'+p.id}>
+        {items.map(p=><a key={p.id} className="gift-card" {...depth} href={'#product/'+p.id}>
           <div><ProductImage src={p.image} alt={p.title}/><span className="go"><ArrowUpRight size={19}/></span></div>
           <small>{groups[group(p)]} · {ready(p)?'Ready-made':'Custom'}</small>
           <h3>{p.title}</h3><p>{!available(p)&&'Unavailable · '}{!ready(p)&&'From '}{money.format(startingPrice(p))}</p>
@@ -79,7 +72,7 @@ export function ProductPage({product:p,choose,loading}:{product?:Product;choose:
     <a className="back" href={'#collections/'+group(p)}><ChevronLeft size={17}/>{groups[group(p)]}</a>
     <section className="detail-grid">
       <div>
-        <button className="main-photo" aria-label="Enlarge product image" onClick={()=>setZoom(true)}>
+        <button className="main-photo" {...depth} aria-label="Enlarge product image" onClick={()=>setZoom(true)}>
           <ProductImage src={gallery[active]||p.image} alt={p.title}/>
         </button>
         {gallery.length>1 && <div className="thumbs">{gallery.map((url,i)=><button key={i} aria-pressed={active===i} onClick={()=>setActive(i)}><ProductImage src={url} alt={'View '+(i+1)}/></button>)}</div>}
