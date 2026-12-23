@@ -1,20 +1,18 @@
-import { UserRound, Heart, UsersRound, PawPrint, Flower2, Baby, GraduationCap, Crown, Bike, CakeSlice, KeyRound, Smile, Palette, Trophy } from 'lucide-react';
-
 export const collections = [
-  {id:'singles', label:'Custom Singles', icon:UserRound},
-  {id:'couples', label:'Custom Couples', icon:Heart},
-  {id:'family', label:'Family Sets (3+ Figures)', icon:UsersRound},
-  {id:'pets', label:'Pet Miniatures', icon:PawPrint},
-  {id:'tribute', label:'Memorial & Tribute Busts', icon:Flower2},
-  {id:'baby', label:'Maternity & Baby Milestones', icon:Baby},
-  {id:'career', label:'Profession & Graduation Miniatures', icon:GraduationCap},
-  {id:'avatars', label:'Superhero, Royal & Gaming Avatars', icon:Crown},
-  {id:'riders', label:'Rider + Bike or Car Replicas', icon:Bike},
-  {id:'wedding', label:'Wedding & Cake-Topper Editions', icon:CakeSlice},
-  {id:'charms', label:'3D Portrait Keychains & Bag Charms', icon:KeyRound},
-  {id:'chibi', label:'Chibi / Caricature Figurines', icon:Smile},
-  {id:'diy', label:'Unpainted DIY Painting Kits', icon:Palette},
-  {id:'corporate', label:'Corporate Farewells & Awards', icon:Trophy},
+  {id:'singles', label:'Custom Singles'},
+  {id:'couples', label:'Custom Couples'},
+  {id:'family', label:'Family Sets (3+ Figures)'},
+  {id:'pets', label:'Pet Miniatures'},
+  {id:'tribute', label:'Memorial & Tribute Busts'2},
+  {id:'baby', label:'Maternity & Baby Milestones'},
+  {id:'career', label:'Profession & Graduation Miniatures'},
+  {id:'avatars', label:'Superhero, Royal & Gaming Avatars'},
+  {id:'riders', label:'Rider + Bike or Car Replicas'},
+  {id:'wedding', label:'Wedding & Cake-Topper Editions'},
+  {id:'charms', label:'3D Portrait Keychains & Bag Charms'},
+  {id:'chibi', label:'Chibi / Caricature Figurines'},
+  {id:'diy', label:'Unpainted DIY Painting Kits'},
+  {id:'corporate', label:'Corporate Farewells & Awards'},
 ];
 export const portrait = (id:string) => id==='singles'||id==='couples';
 export const groups:Record<string,string> = {

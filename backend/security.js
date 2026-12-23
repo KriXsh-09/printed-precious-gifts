@@ -73,7 +73,7 @@ export function productFields(body) {
   const { title, description, image, images, collection_id, is_popular } = body;
   requireValid(typeof title === 'string' && title.trim() && Array.isArray(images) &&
     images.length && images.length <= 4 && images[0] === image &&
-    images.every(url => typeof url === 'string' && (url.startsWith('https://') || url === '/sample.png' || /^\/collection\.webp#(divine|couples|singles|vault)$/.test(url))));
+    images.every(url => typeof url === 'string' && (url.startsWith('https://') || url === '/sample.png' || customGroups.some(id => url === '/gifts/' + id + '.webp') || /^\/collection\.webp#(divine|couples|singles|vault)$/.test(url))));
   requireValid(title.length <= 160 && (description == null || typeof description === 'string' && description.length <= 5000));
   const { stock = null, is_available = true } = body;
   requireValid(typeof is_available === 'boolean' && (stock === null ||

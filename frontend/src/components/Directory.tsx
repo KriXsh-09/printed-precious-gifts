@@ -1,5 +1,5 @@
 import { ArrowUpRight, ChevronLeft } from 'lucide-react';
-import {collections,groups,portrait} from '../lib/collections';
+import {collections,portrait} from '../lib/collections';
 
 export function Directory({category}:{category:string}) {
   const root=category.split('-')[0];
@@ -23,8 +23,9 @@ export function Directory({category}:{category:string}) {
     </div>
     <h3>More ways to personalise</h3>
     <nav aria-label="Custom 3D collections">
-      {collections.slice(2).map(({id,icon:Icon})=><a key={id} href={'#collections/'+id}>
-        <Icon/>{groups[id]}<ArrowUpRight/>
+      {collections.slice(2).map(({id,label})=><a key={id} href={'#collections/'+id}>
+        <span>{label}<small>Explore <ArrowUpRight/></small></span>
+        <img src={'/gifts/'+id+'.webp'} loading="lazy" alt=""/>
       </a>)}
     </nav>
   </section>

@@ -179,6 +179,10 @@ with sync_playwright() as p:
     assert t.locator(".gift-card").count() == 1
     go("#collections/custom")
     assert t.locator(".directory nav a").count() == 12
+    assert t.locator(".directory nav img").count() == 12
+    t.locator('.directory a[href="#collections/pets"]').click()
+    t.get_by_role("heading", name="Pet Miniatures").wait_for()
+    go("#collections/custom")
     assert t.locator(".gift-card").count() == 3
     t.locator('.portraits a[href="#collections/singles-half"]').click()
     t.locator(".trail").wait_for()

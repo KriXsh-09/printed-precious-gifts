@@ -143,20 +143,28 @@
 .directory a:hover,.trail>a:hover{color:var(--clay)}
 .directory a svg:last-child{width:16px;flex:none}
 .portraits a{justify-content:space-between;width:min(95%,170px);border-bottom:1px solid #46201633;font-size:15px}
-.directory nav{grid-template-columns:repeat(3,minmax(0,1fr));gap:0 32px}
-.directory nav a{padding:17px 0;border-bottom:1px solid #e7dacf;line-height:1.4;font-size:15px}
-.directory nav svg:first-child{flex:none;background:#f9e8dc;color:#913e27;padding:10px;width:42px;height:42px;border-radius:50%;stroke-width:1.65}
-.directory nav svg:last-child{margin-left:auto}
 .trail{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-bottom:20px}
 .browse .gift-grid{margin-top:26px}
 @media(max-width:970px){.directory nav{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:720px){
  .portraits,.directory nav{grid-template-columns:1fr}
  .portraits{gap:14px}.portraits .tile{width:45%}
- .directory nav a{padding:11px 0}
  .directory{margin-bottom:34px}
  .gift-mark{width:38px;height:38px}
 }
 /* Keep portraits centred when the artwork is narrower than its square crop. */
 .portraits .tile{position:relative;background-image:none;overflow:hidden}
 .portraits .tile:before{content:"";position:absolute;top:0;left:50%;transform:translateX(-50%);height:100%;aspect-ratio:1;background-image:url('/collection.webp');background-size:200% 200%;background-position:inherit}
+@media(min-width:971px){.directory nav{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.directory nav a{background:#fae0d2;overflow:hidden;border-radius:20px;gap:0;justify-content:space-between}
+.directory nav a:nth-child(4n+1){background:#fff0cd}
+.directory nav a:nth-child(4n+2){background:#deedf8}
+.directory nav a:nth-child(4n){background:#e4e9cf}
+.directory nav a>span{width:54%;padding:17px 0 17px 6%;font:400 clamp(21px,1.7vw,27px)/1.1 var(--serif);letter-spacing:-.035em}
+.directory nav small{display:flex;align-items:center;gap:6px;font:500 14px/1.2 var(--font-body,sans-serif);letter-spacing:0;margin-top:18px}
+.directory nav img{width:46%;aspect-ratio:1;object-fit:contain;mask-image:linear-gradient(90deg,transparent,#000 16%)}
+@media(prefers-reduced-motion:no-preference){
+ .directory nav a,.directory nav small{transition:transform .3s,box-shadow .3s}
+ .directory nav a:is(:hover,:focus-visible){transform:translateY(-3px);box-shadow:0 10px 20px #45261814}
+ .directory nav a:is(:hover,:focus-visible) small{transform:translateX(4px)}
+}
