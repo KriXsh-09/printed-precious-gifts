@@ -168,3 +168,34 @@
  .directory nav a:is(:hover,:focus-visible){transform:translateY(-3px);box-shadow:0 10px 20px #45261814}
  .directory nav a:is(:hover,:focus-visible) small{transform:translateX(4px)}
 }
+
+/* The native scroll runway exists only while the interactive scene is available. */
+.box-poster,.parcel{position:absolute;left:50%;top:50%;height:100%;aspect-ratio:1;width:auto;transform:translate3d(-50%,-50%,35px);pointer-events:none;visibility:hidden}
+.store .unwrap{display:none}
+.unboxing[data-active="true"]:after{content:"";display:block;height:clamp(330px,70svh,760px)}
+.unboxing[data-active="true"] .atelier{position:sticky;top:12px}
+.unboxing[data-active="true"] .parcel{visibility:visible}
+.unboxing[data-active="true"] .portrait{opacity:var(--visible,0);transform:translate3d(0,0,28px) scale(calc(1 - var(--rise,1)*.69));transition:none}
+.unboxing[data-active="true"] .portrait img{animation:none}
+.unboxing[data-active="true"] .unwrap{display:flex;align-items:center;gap:8px;margin-top:20px;color:#743828;font-size:14px;min-height:36px}
+.unwrap svg{border:1px solid #a65c3e80;border-radius:50%;height:26px;width:26px;padding:4px}
+.unboxing[data-active="true"] .unwrap:focus-visible{opacity:1}
+@media(max-width:760px){
+ .unboxing[data-active="true"] .unwrap{margin:8px auto 0;font-size:13px}
+ .unboxing[data-active="true"] .mini-stage{margin-top:0}
+}
+
+@media(prefers-reduced-motion:no-preference){
+ .unboxing[data-active="loading"] .box-poster{visibility:visible}
+ .unboxing[data-active="loading"] .portrait{visibility:hidden}
+ .unboxing[data-active="loading"]:after{content:"";display:block;height:clamp(330px,70svh,760px)}
+ .unboxing[data-active="loading"] .atelier{position:sticky;top:12px}
+ .unboxing[data-active="loading"] .unwrap{display:flex;visibility:hidden;min-height:36px;margin-top:20px}
+}
+@media(min-width:1001px){
+ .unboxing .mini-stage{height:clamp(450px,min(45vw,77svh),680px)}
+}
+@media(max-width:760px) and (max-height:730px){
+ .unboxing .campaign-copy p{display:none}
+ .unboxing .mini-stage{height:clamp(255px,48svh,345px)}
+}

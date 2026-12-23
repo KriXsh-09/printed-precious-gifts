@@ -174,6 +174,16 @@ with sync_playwright() as p:
     )
     t.locator(".gift-card").first.wait_for()
     shot("P4-Shop")
+    t.locator(".unboxing:not([data-active=loading])").wait_for(state="attached")
+    if t.locator(".parcel").is_visible():
+        t.locator(".unwrap").click()
+        t.get_by_role("button", name="Wrap again").wait_for()
+        t.locator(".unwrap").click()
+        t.get_by_role("button", name="Scroll to unwrap").wait_for()
+    t.emulate_media(reduced_motion="reduce")
+    t.locator(".parcel").wait_for(state="hidden")
+    assert t.locator(".portrait img").is_visible()
+    assert not t.locator(".unwrap").is_visible()
     assert t.locator(".gift-mark svg").count() >= 3
     go("#collections/vault")
     assert t.locator(".gift-card").count() == 1
