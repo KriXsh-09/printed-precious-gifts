@@ -4,7 +4,7 @@ import { createHmac } from 'node:crypto';
 import { productFields, quote, checkCapture, verifySignature } from './security.js';
 
 const user = { id: 'd64ac32a-3490-47a8-ae9e-5a8970f91506' };
-const product = { id: 1, title: 'Gift', price: 500, price_6in: 799.99, collection_id: 'divine' };
+const product = { id: 1, title: 'Gift', price: 500, price_6in: 799.99, collection_id: 'singles' };
 const input = { custom_photo_url: user.id + '/' + user.id + '.jpg', product_id: 1, price: 799.99, quantity: 2, selected_size: '6"', address: 'Test',
   customer_name: 'Demo', mobile_number: '1234567890', payment_status: 'paid', user_id: 'other', product_title: 'fake' };
 const row = { ...quote(input, product, user), razorpay_order_id: 'order_1' };
@@ -46,9 +46,9 @@ test('paid replay must refer to the same payment, cancelled orders stay closed',
   assert.throws(() => checkCapture([{ ...row, status: 'cancelled' }], payment));
 });
 
-test('legacy custom collections require photo and three prices, Vault accepts one', () => {
+test('custom collections require photo and three prices, Vault accepts one', () => {
   const fields = { ...product, image: '/sample.png', images: ['/sample.png'] };
-  for (const collection_id of ['divine','singles','couples']) {
+  for (const collection_id of ['singles', 'couples', 'family', 'pets', 'tribute', 'baby', 'career', 'avatars', 'riders', 'wedding', 'charms', 'chibi', 'diy', 'corporate', 'singles-half', 'couples-half']) {
     const p = { ...fields, collection_id };
     assert.throws(() => productFields(p));
     assert.throws(() => quote({ ...input, custom_photo_url: null }, p, user));

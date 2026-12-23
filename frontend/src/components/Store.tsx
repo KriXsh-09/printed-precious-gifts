@@ -5,7 +5,8 @@ import { useEffect, useState } from 'react';
 import { ArrowRight, ArrowUpRight, ChevronLeft, ImagePlus, PackageCheck, Search, Truck, X } from 'lucide-react';
 import type { Product } from '../App';
 
-const groups: Record<string,string> = { divine:'Divine Statues', couples:'Couples', singles:'Singles', vault:'Vault' };
+import {Directory} from './Directory';
+import {groups,productLabel,portrait} from '../lib/collections';
 import { ready,options,type Size } from '../lib/pricing';
 const group = (p: Product) => ready(p) ? 'vault' : p.collection_id;
 const money = new Intl.NumberFormat('en-IN',{ style:'currency',currency:'INR',minimumFractionDigits:0,maximumFractionDigits:2 });
@@ -20,35 +21,33 @@ export function ProductImage({src,alt,className = ''}:{src:string;alt:string;cla
 export function Shop({products,category,loading}:{products:Product[];category:string;loading:boolean}) {
   const [search,setSearch] = useState('');
   const [sort,setSort] = useState('featured');
-  const items = products.filter(p => (!category || group(p) === category) &&
+  const items = products.filter(p => (!category || (category==='custom' ? !ready(p) : group(p) === category)) &&
     (p.title+' '+groups[group(p)]+' '+p.description).toLowerCase().includes(search.trim().toLowerCase()))
     .sort((a,b) => sort === 'featured' ? Number(b.is_popular)-Number(a.is_popular) :
       (startingPrice(a)-startingPrice(b)) * (sort==='low' ? 1 : -1));
   return <div className="store">
     {!category && <Studio/>}
     <section id="collection" className="browse">
+      <Directory category={category}/>
       <div className="shop-heading">
-        <h2>{category ? groups[category] : 'Shop the collection'}</h2>
+        <h2>{!category?'Featured gifts':category==='custom'?'All custom gifts':portrait(category)?productLabel(category):groups[category] || 'Collection unavailable'}</h2>
         <div className="shop-tools">
           <label><Search size={17}/><input type="search" aria-label="Search gifts" placeholder="Search gifts" value={search} onChange={e=>setSearch(e.target.value)}/></label>
           <select aria-label="Sort gifts" value={sort} onChange={e=>setSort(e.target.value)}><option value="featured">Featured</option><option value="low">Price ↑</option><option value="high">Price ↓</option></select>
         </div>
       </div>
-      <nav aria-label="Categories" className="categories">
-        {Object.entries({'':'All gifts',...groups}).map(([id,name])=><a key={id} aria-current={category===id?'page':undefined} href={id?'#collections/'+id:'#collection'}>{name}</a>)}
-      </nav>
       <div className="gift-grid">
         {items.map(p=><a key={p.id} className="gift-card" {...depth} href={'#product/'+p.id}>
           <div><ProductImage src={p.image} alt={p.title}/><span className="go"><ArrowUpRight size={19}/></span></div>
-          <small>{groups[group(p)]} · {ready(p)?'Ready-made':'Custom'}</small>
+          <small>{productLabel(group(p))}</small>
           <h3>{p.title}</h3><p>{!available(p)&&'Unavailable · '}{!ready(p)&&'From '}{money.format(startingPrice(p))}</p>
         </a>)}
       </div>
-      {!items.length && <p role="status">{loading?'Loading gifts…':'No matching gifts. Try another category or search.'}</p>}
+      {!items.length && <p role="status">{loading?'Loading gifts…':search?'No matching gifts. Try another search.':<>No gifts in this collection yet. <a href="#collections/custom">Explore Custom 3D</a></>}</p>}
     </section>
     <section id="how" className="how">
       <h2>How it works</h2>
-      <div><ImagePlus/><h3>Choose your photo</h3><p>Pick a size and upload a clear reference for Divine Statues, Couples or Singles. Vault gifts skip this step.</p></div>
+      <div><ImagePlus/><h3>Choose your photo</h3><p>For Custom 3D, choose a size and upload a clear photo. Ready-made gifts go straight into your cart.</p></div>
       <div><PackageCheck/><h3>Made for you</h3><p>Allow 2–4 business days for modelling, printing and finishing a custom piece.</p></div>
       <div><Truck/><h3>On its way</h3><p>Shipping within India usually takes 3–5 business days after dispatch. <a href="#support/shipping">Shipping policy</a></p></div>
     </section>
@@ -69,7 +68,7 @@ export function ProductPage({product:p,choose,loading}:{product?:Product;choose:
   const variant=options(p)[size];
   const custom=!ready(p);
   return <div className="store detail">
-    <a className="back" href={'#collections/'+group(p)}><ChevronLeft size={17}/>{groups[group(p)]}</a>
+    <a className="back" href={'#collections/'+group(p)}><ChevronLeft size={17}/>{productLabel(group(p))}</a>
     <section className="detail-grid">
       <div>
         <button className="main-photo" {...depth} aria-label="Enlarge product image" onClick={()=>setZoom(true)}>
@@ -81,7 +80,7 @@ export function ProductPage({product:p,choose,loading}:{product?:Product;choose:
         </dialog>}
       </div>
       <div className="details">
-        <span className="kicker">{custom?'Made to order':'Ready-made · Vault'}</span>
+        <span className="kicker">{custom?'Made to order':'Ready-made'}</span>
         <h1>{p.title}</h1>
         <strong aria-live="polite">{money.format(custom?variant.price:p.price)}</strong>
         <p>{p.description}</p>

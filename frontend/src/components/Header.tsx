@@ -1,3 +1,4 @@
+import {Logo} from './Logo';
 import type { User } from '@supabase/supabase-js';
 import React, { useState } from 'react';
 import * as Icons from 'lucide-react';
@@ -21,9 +22,8 @@ interface HeaderProps {
 export const Header: React.FC<HeaderProps> = ({
   logoText = 'Giftworld',
   navItems = [
-    { label: 'Most Popular', href: '#most-popular' },
-    { label: 'Our Collection', href: '#collection' },
-    { label: 'Vault', href: '#collections/vault' },
+    { label: 'Custom 3D', href: '#collections/custom' },
+    { label: 'Ready-made Gifts', href: '#collections/vault' },
     { label: 'Support', href: '#support' }
   ],
   cartCount,
@@ -61,7 +61,7 @@ export const Header: React.FC<HeaderProps> = ({
       {/* Left Logo Tab */}
       <div className="header-logo-tab">
         <a href="#" className="logo-link" onClick={closeAllMenus}>
-          <Icons.Gift size={26} aria-hidden="true"/>
+          <Logo/>
           <span>{logoText}</span>
         </a>
       </div>
@@ -149,7 +149,7 @@ export const Header: React.FC<HeaderProps> = ({
           <div className="mobile-menu-drawer" onClick={(e) => e.stopPropagation()}>
             <div className="mobile-menu-header">
               <div className="logo-link">
-                <Icons.Gift size={26} aria-hidden="true"/>
+                <Logo/>
                 <span>{logoText}</span>
               </div>
               <button className="icon-btn close-btn" onClick={closeAllMenus}>

@@ -10,7 +10,7 @@ import type { CartItem } from './components/CartDrawer';
 import { AuthModal } from './components/AuthModal';
 import { supabase } from './lib/supabase';
 import { API_BASE, api } from './lib/api';
-import * as Icons from 'lucide-react';
+import {Logo} from './components/Logo';
 import {lazy,Suspense} from 'react';
 import { CustomizeModal } from './components/CustomizeModal';
 const Profile=lazy(()=>import('./components/Profile').then(m=>({default:m.Profile})));
@@ -222,7 +222,7 @@ function App() {
       try {
         const rows: CartItem[] = owner ? JSON.parse(localStorage.getItem('gw.cart.'+owner) || '[]') : [];
         for (const item of rows) {
-          const p = products.find(p=>p.id===item.id);
+          const p = products.find(p=>p.collection_id!=="divine" && p.id===item.id);
           const variant = p && options(p).find(o=>o.size===item.size);
           if (!p || p.is_available===false || p.stock===0 || (ready(p) ? item.size!=='Standard' : !variant || !item.photoPath?.startsWith(owner+'/')) ||
             !Number.isInteger(item.quantity) || item.quantity<1 || item.quantity>100) {
@@ -387,7 +387,7 @@ function App() {
       <main className="main-content">
             <Header
               logoText="Giftworld"
-              navItems={[{label:'Shop all',href:'#collection'}, {label:'Vault',href:'#collections/vault'}, {label:'How it works',href:'#how'}, {label:'Support',href:'#support'}]}
+              navItems={[{label:'Custom 3D',href:'#collections/custom'}, {label:'Ready-made Gifts',href:'#collections/vault'}, {label:'How it works',href:'#how'}, {label:'Support',href:'#support'}]}
               cartCount={cartCount}
               onOpenCart={() => setIsCartOpen(true)}
               currentUser={user}
@@ -411,14 +411,14 @@ function App() {
             ) : currentView === 'support' ? (
               <Support />
             ) : currentView.startsWith('product/') ? (
-              <ProductPage key={currentView} loading={loading} product={products.find(p=>p.id===Number(currentView.split('/')[1]))} choose={handleOpenCustomize}/>
+              <ProductPage key={currentView} loading={loading} product={products.find(p=>p.collection_id!=="divine" && p.id===Number(currentView.split('/')[1]))} choose={handleOpenCustomize}/>
             ) : (
               <>
-                <Shop key={currentView} products={products} loading={loading}
+                <Shop key={currentView} products={products.filter(p=>p.collection_id!=='divine')} loading={loading}
                   category={currentView.startsWith('collection-') ? currentView.slice(11) : ''}/>
                 {currentView==='home' && reviews.length>0 &&
                 <Reviews
-                  products={products}
+                  products={products.filter(p=>p.collection_id!=='divine')}
                   reviews={reviews}
                   currentUser={user}
                   onAddReview={handleAddReview}
@@ -432,7 +432,7 @@ function App() {
               <div className="footer-content">
                 <div className="footer-brand">
                   <div className="logo-link">
-                    <Icons.Gift className="logo-icon" size={24} strokeWidth={2.2} />
+                    <Logo/>
                     <span>Giftworld</span>
                   </div>
                   <p className="footer-desc">Premium 3D printed custom miniatures, spiritual deity statues, and customized gifts designed to capture your special moments forever.</p>
@@ -440,10 +440,10 @@ function App() {
                 <div className="footer-links-group">
                   <div className="footer-links-col">
                     <h4>Collections</h4>
-                    <a href="#collections/divine">Divine Statues</a>
-                    <a href="#collections/couples">Custom Couples</a>
-                    <a href="#collections/singles">Custom Singles</a>
-                    <a href="#collections/vault">Vault</a>
+                    <a href="#collections/custom">Custom 3D</a>
+                    <a href="#collections/couples">Couples · Full Statue</a>
+                    <a href="#collections/singles">Singles · Full Statue</a>
+                    <a href="#collections/vault">Ready-made Gifts</a>
                   </div>
                   <div className="footer-links-col">
                     <h4>Support</h4>

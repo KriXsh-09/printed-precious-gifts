@@ -69,7 +69,7 @@ export const CustomizeModal: React.FC<CustomizeModalProps> = ({
 
   const handleAddToCartClick = () => {
     setOrderError(null);
-    if (['divine', 'singles', 'couples'].includes(product.collection_id) && !customPhotoUrl) {
+    if (!customPhotoUrl) {
       setOrderError('Please upload a reference photo.');
       return;
     }
@@ -146,7 +146,7 @@ export const CustomizeModal: React.FC<CustomizeModalProps> = ({
 
         {/* Image upload section */}
         <div className="cust-form-section">
-          <h4 className="cust-section-title">Upload Reference Photo {['divine','couples','singles'].includes(product.collection_id) ? '(required)' : '(optional)'}</h4>
+          <h4 className="cust-section-title">Upload Reference Photo (required)</h4>
           <p className="cust-section-subtitle">
             Use a clear photo of the statue or people you want us to model. Use sample photos on staging.
           </p>

@@ -4,7 +4,7 @@ from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
 from functools import partial
 from urllib.parse import urlsplit
 
-names = ["divine", "couples", "singles", "vault"]
+names = ["singles-half", "couples", "singles", "vault"]
 products = [
     dict(
         id=i + 1,
@@ -16,7 +16,7 @@ products = [
         price_6in=750,
         price_8in=1000,
         images=[],
-        image="/collection.webp#" + g,
+        image="/collection.webp#" + g.removesuffix("-half"),
         is_popular=True,
         rating=0,
         reviews=0,
@@ -24,7 +24,7 @@ products = [
     for i, (g, title) in enumerate(
         zip(
             names,
-            ["Ivory Ganesha", "Wedding Couple", "Doctor Miniature", "Ripple Vase"],
+            ["Half portrait", "Wedding Couple", "Doctor Miniature", "Ripple Vase"],
         )
     )
 ]
@@ -174,6 +174,16 @@ with sync_playwright() as p:
     )
     t.locator(".gift-card").first.wait_for()
     shot("P4-Shop")
+    assert t.locator(".gift-mark svg").count() >= 3
+    go("#collections/vault")
+    assert t.locator(".gift-card").count() == 1
+    go("#collections/custom")
+    assert t.locator(".directory nav a").count() == 12
+    assert t.locator(".gift-card").count() == 3
+    t.locator('.portraits a[href="#collections/singles-half"]').click()
+    t.locator(".trail").wait_for()
+    assert t.locator(".gift-card").count() == 1
+    assert "Half portrait" in t.locator(".gift-card").inner_text()
     t.locator(".gift-card").first.focus()
     t.keyboard.press("Enter")
     t.locator(".details .primary").wait_for()
@@ -184,7 +194,7 @@ with sync_playwright() as p:
     shot("P4-Mobile")
     go("#product/1")
     t.locator(".size-options button").nth(1).click()
-    shot("P4-Divine")
+    shot("P4-Half")
     t.locator(".details .primary").click()
     assert "750" in t.locator(".size-btn-option.active").inner_text()
     t.locator("#cust-photo-upload").set_input_files("frontend/public/sample.png")
@@ -243,6 +253,15 @@ with sync_playwright() as p:
     t.locator(".intake button").click()
     t.get_by_text("Checkout settings saved.").wait_for()
     assert controls["paused"] and controls["daily_units"] == 12
+    t.get_by_text("Products", exact=True).first.click()
+    t.locator(".admin-add-btn").click()
+    t.locator("#prod-collection").select_option("couples")
+    t.locator("#statue-style").select_option("couples-half")
+    assert t.locator("#statue-style").input_value() == "couples-half"
+    t.locator("#prod-collection").select_option("pets")
+    assert t.locator("#statue-style").count() == 0
+    t.locator(".kind-switch button").last.click()
+    assert t.locator("#prod-collection").count() == 0
     for register in [True, False]:
         page = b.new_page(viewport={"width": 390, "height": 844})
         page.route("**/*", intercept)

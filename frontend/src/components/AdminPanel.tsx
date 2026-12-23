@@ -15,13 +15,7 @@ interface AdminPanelProps {
   onDeleteProduct: (id: number) => void;
 }
 
-const collectionsList = [
-  { id: 'divine', label: 'Divine Statues' },
-  { id: 'couples', label: 'Customized Couples' },
-  { id: 'singles', label: 'Customized Singles' },
-  { id: 'vault', label: 'Vault' },
-];
-
+import {collections,portrait,productLabel} from '../lib/collections';
 export const AdminPanel: React.FC<AdminPanelProps> = ({
   products,
   onAddProduct,
@@ -41,7 +35,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   const [stock,setStock] = useState('');
   const [available,setAvailable] = useState(true);
   const [images, setImages] = useState<string[]>([]);
-  const [collectionId, setCollectionId] = useState('divine');
+  const [collectionId, setCollectionId] = useState('singles');
   const vault = ['vault','readymade','lamps'].includes(collectionId);
   const [isPopular, setIsPopular] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -109,7 +103,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
     setDescription('');
     setImages([]);
     setSelling('');
-    setCollectionId('divine');
+    setCollectionId('singles');
     setIsPopular(false);
     setErrorMsg(null);
     setUploadError(null);
@@ -188,9 +182,9 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   // Stats Calculations
   const totalProducts = products.length;
   const popularCount = products.filter((p) => p.is_popular).length;
-  const divineCount = products.filter((p) => p.collection_id === 'divine').length;
-  const couplesCount = products.filter((p) => p.collection_id === 'couples').length;
-  const singlesCount = products.filter((p) => p.collection_id === 'singles').length;
+  const otherCount = products.filter(p=>collections.slice(2).some(c=>c.id===p.collection_id)).length;
+  const couplesCount = products.filter((p) => p.collection_id.startsWith('couples')).length;
+  const singlesCount = products.filter((p) => p.collection_id.startsWith('singles')).length;
   const lampsCount = products.filter((p) => p.collection_id === 'lamps' || p.collection_id === 'readymade' || p.collection_id === 'vault').length;
 
 
@@ -269,8 +263,8 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
             <div className="stat-card">
               <div className="stat-info-mini-grid">
                 <div className="mini-stat">
-                  <span className="mini-val">{divineCount}</span>
-                  <span className="mini-label">Divine</span>
+                  <span className="mini-val">{otherCount}</span>
+                  <span className="mini-label">Other custom</span>
                 </div>
                 <div className="mini-stat">
                   <span className="mini-val">{couplesCount}</span>
@@ -282,7 +276,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                 </div>
                  <div className="mini-stat">
                   <span className="mini-val">{lampsCount}</span>
-                  <span className="mini-label">Vault</span>
+                  <span className="mini-label">Ready-made</span>
                 </div>
               </div>
             </div>
@@ -309,7 +303,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                   </tr>
                 ) : (
                   products.map((product) => {
-                    const collectionName = collectionsList.find((c) => c.id === product.collection_id)?.label || 'None';
+                    const collectionName = productLabel(product.collection_id) || (product.collection_id==='divine'?'Retired · Reassign':'Ready-made Gifts');
                     const thumbImg = (product.images && product.images.length > 0) ? product.images[0] : product.image;
                     return (
                       <tr key={product.id}>
@@ -395,14 +389,22 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
             <div className="editor-scroll">
             <form id="product-editor" onSubmit={handleSubmit} className="admin-form">
               <div className="kind-switch" role="group" aria-label="Product type">
-                <button type="button" aria-pressed={!vault} onClick={() => vault && setCollectionId('divine')}>Customized</button>
-                <button type="button" aria-pressed={vault} onClick={() => setCollectionId('vault')}>Vault · Ready-made</button>
+                <button type="button" aria-pressed={!vault} onClick={() => vault && setCollectionId('singles')}>Custom 3D</button>
+                <button type="button" aria-pressed={vault} onClick={() => setCollectionId('vault')}>Ready-made Gifts</button>
               </div>
               {!vault && <div className="form-group">
                 <label htmlFor="prod-collection">Collection *</label>
-                <select id="prod-collection" value={collectionId} onChange={e => setCollectionId(e.target.value)}>
-                  {collectionsList.filter(c => c.id !== 'vault').map(c => <option key={c.id} value={c.id}>{c.label}</option>)}
+                <select id="prod-collection" required value={collectionId==='divine'?'':collectionId.split('-')[0]} onChange={e => setCollectionId(e.target.value)}>
+                  <option value="" disabled>Choose a collection</option>
+                  {collections.map(c => <option key={c.id} value={c.id}>{c.label}</option>)}
                 </select>
+                {portrait(collectionId.split('-')[0]) && <>
+                  <label htmlFor="statue-style">Statue style *</label>
+                  <select id="statue-style" value={collectionId} onChange={e=>setCollectionId(e.target.value)}>
+                    <option value={collectionId.split('-')[0]}>Full Statue</option>
+                    <option value={collectionId.split('-')[0]+'-half'}>Half Statue</option>
+                  </select>
+                </>}
               </div>}
               <div className="form-group">
                 <label htmlFor="prod-title">Product Title *</label>

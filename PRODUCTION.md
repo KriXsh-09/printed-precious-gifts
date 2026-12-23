@@ -20,3 +20,11 @@ For rollback, preserve the database and intake pause. Avoid reverting to
 the old direct-write checkout. Serve a maintenance notice if needed and
 restore a compatible frontend/API pair. Check the storefront, account roles,
 payment disablement and access restrictions after each release.
+
+## Gift collections
+Apply `supabase/gift_collections.sql` once before releasing the new admin form.
+The change extends the phase 3 price constraint without modifying rows.
+Review existing singles and couples, which default to Full Statue. Edit the
+statue style to move half portraits. Divine listings stay in admin for
+reassignment and are excluded from browsing and new checkout quotes.
+Ready-made Gifts keeps the legacy vault identifier and deep links.

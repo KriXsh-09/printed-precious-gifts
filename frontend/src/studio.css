@@ -118,3 +118,45 @@
 @keyframes studio-enter{from{opacity:.35;transform:translateY(14px)}to{opacity:1;transform:none}}
 @keyframes unveil{from{opacity:.1;transform:translateY(10px) scale(.97)}to{opacity:1;transform:none}}
 @keyframes settle{50%{transform:translateY(-8px)}}
+
+/* Giftworld enamel mark */
+.gift-mark{display:block;flex:none;width:44px;height:44px;perspective:190px}
+.gift-mark>span{display:block;position:relative;width:100%;height:100%;transform-style:preserve-3d;transform:rotateX(-6deg) rotateY(-11deg);filter:none}
+.gift-mark svg{position:absolute;inset:0;width:100%;height:100%;stroke:#211714;stroke-width:3.8;stroke-linejoin:round;stroke-linecap:round;filter:drop-shadow(0 1.5px .3px #9c633e)}
+.gift-mark svg:nth-child(2){transform:translateZ(3px)}
+.gift-mark svg:last-child{transform:translateZ(6px);transform-origin:50% 30%}
+@media(prefers-reduced-motion:no-preference){
+ .gift-mark>span,.gift-mark svg{transition:transform .35s ease}
+ .logo-link:is(:hover,:focus-visible) .gift-mark>span,.gift-mark:hover>span{transform:rotateX(calc(-12deg * var(--my,0))) rotateY(calc(15deg + 18deg * var(--mx,0)))}
+ .logo-link:is(:hover,:focus-visible) .gift-mark svg:last-child,.gift-mark:hover svg:last-child{transform:translateZ(9px) rotate(-9deg)}
+}
+.directory{margin-bottom:58px}
+.directory h2{margin:12px 0 26px}
+.directory h3{font:400 clamp(26px,2.6vw,39px)/1.1 var(--serif);letter-spacing:-.04em}
+.portraits,.directory nav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;margin:20px 0 38px}
+.portraits article{display:flex;justify-content:space-between;align-items:center;background:#f4e0cc;border-radius:22px;overflow:hidden}
+.portraits article+article{background:#f4c5b1}
+.portraits article>div{padding:22px 0 22px 6%;flex:1;z-index:1}
+.portraits h3{margin-bottom:14px}
+.portraits .tile{width:46%;align-self:stretch;background-size:auto 200%;mask-image:linear-gradient(90deg,transparent,#000 26%)}
+.directory a,.trail>a{display:flex;align-items:center;gap:10px;text-decoration:none;font-weight:500;min-height:44px}
+.directory a:hover,.trail>a:hover{color:var(--clay)}
+.directory a svg:last-child{width:16px;flex:none}
+.portraits a{justify-content:space-between;width:min(95%,170px);border-bottom:1px solid #46201633;font-size:15px}
+.directory nav{grid-template-columns:repeat(3,minmax(0,1fr));gap:0 32px}
+.directory nav a{padding:17px 0;border-bottom:1px solid #e7dacf;line-height:1.4;font-size:15px}
+.directory nav svg:first-child{flex:none;background:#f9e8dc;color:#913e27;padding:10px;width:42px;height:42px;border-radius:50%;stroke-width:1.65}
+.directory nav svg:last-child{margin-left:auto}
+.trail{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-bottom:20px}
+.browse .gift-grid{margin-top:26px}
+@media(max-width:970px){.directory nav{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:720px){
+ .portraits,.directory nav{grid-template-columns:1fr}
+ .portraits{gap:14px}.portraits .tile{width:45%}
+ .directory nav a{padding:11px 0}
+ .directory{margin-bottom:34px}
+ .gift-mark{width:38px;height:38px}
+}
+/* Keep portraits centred when the artwork is narrower than its square crop. */
+.portraits .tile{position:relative;background-image:none;overflow:hidden}
+.portraits .tile:before{content:"";position:absolute;top:0;left:50%;transform:translateX(-50%);height:100%;aspect-ratio:1;background-image:url('/collection.webp');background-size:200% 200%;background-position:inherit}

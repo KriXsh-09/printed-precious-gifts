@@ -9,7 +9,7 @@ interface FAQItem {
 const faqData: FAQItem[] = [
   {
     question: "How does the custom photo order process work?",
-    answer: "Simply select your desired product collection (such as divine deities, couples, or lithophane lamps), choose the height, fill out your delivery details, and upload your high-quality reference photo. After adding to cart and placing your order, our professional design team reviews the photo, creates a high-detail 3D model, and outputs it to our advanced precision 3D printers."
+    answer: "Simply select your desired product collection, choose the height, fill out your delivery details, and upload your high-quality reference photo. After adding to cart and placing your order, our professional design team reviews the photo, creates a high-detail 3D model, and outputs it to our advanced precision 3D printers."
   },
   {
     question: "What type of photos work best for custom prints?",

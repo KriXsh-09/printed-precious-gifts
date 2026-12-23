@@ -186,7 +186,7 @@ function Intake(){
       <label>Custom units per day · IST<input name="units" type="number" min="1" max="100000" defaultValue={config.daily_units??''} placeholder="Blank for unlimited"/></label>
       <label>Pause new checkouts<input name="paused" type="checkbox" defaultChecked={config.paused}/></label>
       <button disabled={busy}>Save controls</button>
-      <p>Pausing includes Vault. Existing checkout references can still settle.</p>
+      <p>Pausing includes ready-made gifts. Existing checkout references can still settle.</p>
     </form>}
     <p role="status">{message}</p>
   </details>;

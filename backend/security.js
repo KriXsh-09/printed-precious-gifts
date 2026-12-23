@@ -1,3 +1,4 @@
+const customGroups = ['singles', 'couples', 'family', 'pets', 'tribute', 'baby', 'career', 'avatars', 'riders', 'wedding', 'charms', 'chibi', 'diy', 'corporate', 'singles-half', 'couples-half'];
 import { createHmac, timingSafeEqual } from 'node:crypto';
 
 export function requireValid(condition, status = 400) {
@@ -18,6 +19,7 @@ export function paise(value) {
 export function quote(item, product, user) {
   requireValid(product && item.product_id === product.id);
   const standard = ['vault', 'readymade', 'lamps'].includes(product.collection_id);
+  requireValid(standard || customGroups.includes(product.collection_id), 409);
   const size = item.selected_size;
   requireValid(product.is_available !== false && (product.stock == null || product.stock >= item.quantity), 409);
   requireValid(typeof size === 'string' && size.endsWith('"') || standard && size === 'Standard');
@@ -81,7 +83,7 @@ export function productFields(body) {
     paise(body.price);
     return { ...common, price: body.price, price_4in: null, price_6in: null, price_8in: null };
   }
-  requireValid(['divine', 'singles', 'couples'].includes(collection_id));
+  requireValid(customGroups.includes(collection_id));
   if (body.size_prices != null) {
     const sizes = body.size_prices;
     requireValid(typeof sizes === 'object' && !Array.isArray(sizes));
