@@ -3,7 +3,7 @@ export const collections = [
   {id:'couples', label:'Custom Couples'},
   {id:'family', label:'Family Sets (3+ Figures)'},
   {id:'pets', label:'Pet Miniatures'},
-  {id:'tribute', label:'Memorial & Tribute Busts'2},
+  {id:'tribute', label:'Memorial & Tribute Busts'},
   {id:'baby', label:'Maternity & Baby Milestones'},
   {id:'career', label:'Profession & Graduation Miniatures'},
   {id:'avatars', label:'Superhero, Royal & Gaming Avatars'},
